@@ -26,6 +26,10 @@ final readonly class OperationDefinition
      * @param array<string, mixed> $acl
      * @param array<string, bool> $annotations
      * @param list<string> $tags
+     * @param class-string<\Joomla\CMS\WebService\Definition\Resource\ResourceInterface>|null $resourceClass The resource the
+     *        operation returns, if it returns one.
+     * @param OperationType|null $responseType The projection of the resource in the response: READ for a single
+     *        resource, LIST for the rows of a list.
      *
      * @since  __DEPLOY_VERSION__
      */
@@ -48,6 +52,8 @@ final readonly class OperationDefinition
         public bool $public = false,
         public int $successStatus = 200,
         public array $tags = [],
+        public ?string $resourceClass = null,
+        public ?OperationType $responseType = null,
     ) {
     }
 }

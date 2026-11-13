@@ -114,7 +114,14 @@ final class WebserviceTool implements ToolInterface
     {
         return [
             'type'       => 'object',
-            'properties' => ['items' => $schema],
+            'properties' => [
+                'items' => $schema,
+                'meta'  => [
+                    'type'                 => 'object',
+                    'description'          => 'Paging information of the list, such as total-pages.',
+                    'additionalProperties' => true,
+                ],
+            ],
             'required'   => ['items'],
         ];
     }
@@ -132,7 +139,11 @@ final class WebserviceTool implements ToolInterface
             return null;
         }
 
-        return $this->isCollection() ? ['items' => $result->body] : $result->body;
+        if (!$this->isCollection()) {
+            return $result->body;
+        }
+
+        return ['items' => $result->body] + ($result->meta !== null ? ['meta' => $result->meta] : []);
     }
 
     private function formatBody(mixed $body, int $statusCode): string
