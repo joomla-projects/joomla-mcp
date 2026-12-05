@@ -32,7 +32,7 @@ class ClientModel extends AdminModel
      * @since  __DEPLOY_VERSION__
      */
 
-    public function getTable($name = 'Mcp', $prefix = 'Administrator', $options = [])
+    public function getTable($name = 'Client', $prefix = 'Administrator', $options = [])
     {
         return parent::getTable($name, $prefix, $options);
     }
@@ -87,7 +87,7 @@ class ClientModel extends AdminModel
      *
      * The client_token field only displays the derived token; it is dropped here so a
      * form save never overwrites the stored seed. The seed is written by
-     * McpTable::check() and ClientController::regenerateToken() only.
+     * ClientTable::check() and ClientController::regenerateToken() only.
      *
      * @param   \Joomla\CMS\Form\Form  $form   The form to validate against.
      * @param   array                   $data   The data to validate.

@@ -24,7 +24,7 @@ use Joomla\Component\MCP\Administrator\Controller\ClientsController;
 use Joomla\Component\MCP\Administrator\Helper\TokenHelper;
 use Joomla\Component\MCP\Administrator\Model\ClientModel;
 use Joomla\Component\MCP\Administrator\Model\ClientsModel;
-use Joomla\Component\MCP\Administrator\Table\McpTable;
+use Joomla\Component\MCP\Administrator\Table\ClientTable;
 use Joomla\Component\MCP\Administrator\View\Client\HtmlView as ClientView;
 use Joomla\Component\MCP\Administrator\View\Clients\HtmlView as ClientsView;
 use Joomla\Database\DatabaseDriver;
@@ -152,7 +152,7 @@ class ClientMvcTest extends UnitTestCase
         $model = $this->factory->createModel('Client', 'Administrator', ['ignore_request' => true]);
         $table = $model->getTable();
 
-        $this->assertInstanceOf(McpTable::class, $table);
+        $this->assertInstanceOf(ClientTable::class, $table);
         $this->assertSame('#__mcp', $table->getTableName());
         $this->assertSame('com_mcp.mcp', $table->getTypeAlias());
     }
@@ -208,7 +208,7 @@ class ClientMvcTest extends UnitTestCase
     {
         $this->app->method('get')->willReturnCallback(fn ($key, $default = null) => $key === 'secret' ? 'site-secret' : $default);
         $seed                = TokenHelper::generateSeed();
-        $table               = $this->createMock(McpTable::class);
+        $table               = $this->createMock(ClientTable::class);
         $table->id           = 42;
         $table->client_token = $seed;
         $table->expects($this->once())->method('load')->with(42)->willReturn(true);
