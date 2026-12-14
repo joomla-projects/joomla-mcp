@@ -79,12 +79,9 @@ class WebserviceDispatcher
             return $this->exceptionResponse($exception, $parent);
         }
 
-        $headers    = $this->normaliseHeaders($application);
-        $statusCode = $this->statusCode($headers, $operation->successStatus);
-        $mediaType  = $this->mediaType($headers);
-        $body       = $this->responseBody($application, $output, $statusCode);
+        $statusCode = $this->statusCode($application, $operation->successStatus);
 
-        return new OperationResult($statusCode, $body, $mediaType);
+        return new OperationResult($statusCode, $this->responseBody($application, $output, $statusCode));
     }
 
     /**
@@ -115,17 +112,19 @@ class WebserviceDispatcher
     }
 
     /**
+     * Makes the internal application the one Factory hands out, and returns the state to restore afterwards.
+     *
+     * Factory offers no setter, and models and helpers reach the application through it rather than through the
+     * controller, so the static properties are swapped for the duration of the dispatch.
+     *
      * @return array{application: mixed, document: mixed}
      */
     private function replaceFactoryState(ApiApplication $application): array
     {
-        $state = [
-            'application' => self::readFactoryProperty('application'),
-            'document'    => self::readFactoryProperty('document'),
-        ];
+        $state = ['application' => Factory::$application, 'document' => Factory::$document];
 
-        self::writeFactoryProperty('application', $application);
-        self::writeFactoryProperty('document', $application->getDocument());
+        Factory::$application = $application;
+        Factory::$document    = $application->getDocument();
 
         return $state;
     }
@@ -135,26 +134,8 @@ class WebserviceDispatcher
      */
     private function restoreFactoryState(array $state): void
     {
-        self::writeFactoryProperty('application', $state['application']);
-        self::writeFactoryProperty('document', $state['document']);
-    }
-
-    private static function readFactoryProperty(string $name): mixed
-    {
-        if (!property_exists(Factory::class, $name)) {
-            return null;
-        }
-
-        return (new \ReflectionProperty(Factory::class, $name))->getValue();
-    }
-
-    private static function writeFactoryProperty(string $name, mixed $value): void
-    {
-        if (!property_exists(Factory::class, $name)) {
-            return;
-        }
-
-        (new \ReflectionProperty(Factory::class, $name))->setValue(null, $value);
+        Factory::$application = $state['application'];
+        Factory::$document    = $state['document'];
     }
 
     private function cleanOutputBuffer(int $startingLevel): string
@@ -169,66 +150,24 @@ class WebserviceDispatcher
     }
 
     /**
-     * @return array<string, list<string>>
+     * Reads the status the controller set on the internal application, which is the last one it set.
      */
-    private function normaliseHeaders(ApiApplication $application): array
+    private function statusCode(ApiApplication $application, int $default): int
     {
-        $normalised = [];
-
-        if (!method_exists($application, 'getHeaders')) {
-            return $normalised;
-        }
+        $status = $default;
 
         foreach ($application->getHeaders() as $header) {
-            $name  = \is_array($header) ? ($header['name'] ?? null) : ($header->name ?? null);
-            $value = \is_array($header) ? ($header['value'] ?? null) : ($header->value ?? null);
-
-            if (!\is_string($name) || (!\is_scalar($value) && $value !== null)) {
-                continue;
-            }
-
-            $normalised[$name][] = (string) $value;
-        }
-
-        return $normalised;
-    }
-
-    /**
-     * @param array<string, list<string>> $headers
-     */
-    private function statusCode(array $headers, int $default): int
-    {
-        foreach ($headers as $name => $values) {
-            if (strtolower($name) !== 'status' || $values === []) {
-                continue;
-            }
-
-            if (preg_match('/\d{3}/', $values[array_key_last($values)], $matches) === 1) {
-                return (int) $matches[0];
+            if (strtolower($header['name']) === 'status' && preg_match('/\d{3}/', (string) $header['value'], $matches) === 1) {
+                $status = (int) $matches[0];
             }
         }
 
-        return $default;
-    }
-
-    /**
-     * @param array<string, list<string>> $headers
-     */
-    private function mediaType(array $headers): string
-    {
-        foreach ($headers as $name => $values) {
-            if (strtolower($name) !== 'content-type' || $values === []) {
-                continue;
-            }
-
-            return trim(explode(';', $values[array_key_last($values)], 2)[0]);
-        }
-
-        return 'application/vnd.api+json';
+        return $status;
     }
 
     private function responseBody(ApiApplication $application, string $output, int $statusCode): mixed
     {
+        // A controller that closes the application has echoed its own body instead of filling the document.
         if ($output !== '') {
             return $this->decodeJson($output);
         }
@@ -237,17 +176,7 @@ class WebserviceDispatcher
             return null;
         }
 
-        $document = $application->getDocument();
-
-        if (method_exists($document, 'toArray')) {
-            $body = $document->toArray();
-
-            return $body === [] ? null : $body;
-        }
-
-        $rendered = (string) $document;
-
-        return $rendered === '' ? null : $this->decodeJson($rendered);
+        return $application->getDocument()->toArray() ?: null;
     }
 
     private function decodeJson(string $body): mixed
@@ -282,20 +211,15 @@ class WebserviceDispatcher
 
     private function exceptionStatus(\Throwable $exception): int
     {
-        $knownStatus = match (true) {
+        $code = (int) $exception->getCode();
+
+        return match (true) {
             $exception instanceof NotAllowed                => 403,
             $exception instanceof ResourceNotFound          => 404,
             $exception instanceof InvalidParameterException => 400,
-            default                                         => null,
+            $code >= 400 && $code <= 599                    => $code,
+            default                                         => 500,
         };
-
-        if ($knownStatus !== null) {
-            return $knownStatus;
-        }
-
-        $code = (int) $exception->getCode();
-
-        return $code >= 400 && $code <= 599 ? $code : 500;
     }
 
     private function statusTitle(int $status): string

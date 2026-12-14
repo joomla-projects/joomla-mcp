@@ -80,7 +80,7 @@ final class WebserviceToolTest extends TestCase
 
     public function testThePagingMetaOfAListIsReportedNextToItsItems(): void
     {
-        $result = $this->tool(0, new OperationResult(200, [['id' => 1]], 'application/json', ['total-pages' => 6]))->execute([]);
+        $result = $this->tool(0, new OperationResult(200, [['id' => 1]], ['total-pages' => 6]))->execute([]);
 
         self::assertSame(['items' => [['id' => 1]], 'meta' => ['total-pages' => 6]], $result->getStructuredContent());
     }
