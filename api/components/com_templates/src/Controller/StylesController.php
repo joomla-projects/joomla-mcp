@@ -12,6 +12,8 @@ namespace Joomla\Component\Templates\Api\Controller;
 
 use Doctrine\Inflector\InflectorFactory;
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
 use Tobscure\JsonApi\Exception\InvalidParameterException;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -23,6 +25,9 @@ use Tobscure\JsonApi\Exception\InvalidParameterException;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(context: [
+    new ContextParameter('client_id', 'The application the template styles belong to: 0 for the site, 1 for the administrator.'),
+])]
 class StylesController extends ApiController
 {
     /**

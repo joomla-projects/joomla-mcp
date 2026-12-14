@@ -423,7 +423,7 @@ final class OperationCompiler
     }
 
     /**
-     * Puts the parameters of the path in front of the fields of a query or body, all of them required.
+     * Puts the parameters of the path in front of the fields of a query or body. The parameters are required.
      *
      * @param array<string, array<string, mixed>> $pathSchemas
      * @param array<string, mixed>                $schema       The schema of the query or body, if there is one.
@@ -440,8 +440,11 @@ final class OperationCompiler
             return $schema;
         }
 
-        // A value in the path identifies the record, so the fields next to it are a partial change of it.
-        return $this->objectSchema($pathSchemas + ($schema['properties'] ?? []), array_keys($pathSchemas));
+        // A value in the path identifies the record, so the fields next to it are a partial change of it. The body
+        // only requires what its definition asks for in this operation.
+        $required = array_values(array_unique([...array_keys($pathSchemas), ...($schema['required'] ?? [])]));
+
+        return $this->objectSchema($pathSchemas + ($schema['properties'] ?? []), $required);
     }
 
     /**

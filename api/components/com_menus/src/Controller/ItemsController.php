@@ -15,6 +15,8 @@ use Joomla\CMS\Filter\InputFilter;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\ApiController;
 use Joomla\CMS\MVC\Model\ListModel;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
 use Joomla\Component\Menus\Api\View\Items\JsonapiView;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -26,6 +28,9 @@ use Joomla\Component\Menus\Api\View\Items\JsonapiView;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(context: [
+    new ContextParameter('client_id', 'The application the menu items belong to: 0 for the site, 1 for the administrator.'),
+])]
 class ItemsController extends ApiController
 {
     /**
