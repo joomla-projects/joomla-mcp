@@ -7,6 +7,8 @@ use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Component\Tags\Api\Controller\TagsController;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationArgumentMapper;
+use Joomla\Component\Users\Api\Controller\LevelsController;
+use Joomla\Component\Users\Api\Controller\UsersController;
 use Joomla\Router\Route;
 use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\Fixture\Shop\Controller\ProductsController;
 use PHPUnit\Framework\TestCase;
@@ -178,5 +180,33 @@ final class OperationCompilerTest extends TestCase
 
         self::assertSame('news.articles.list', $operations[0]->operationId);
         self::assertSame('com_news', $operations[0]->acl['component']);
+    }
+
+    public function testAPasswordIsAcceptedButNeverReported(): void
+    {
+        [, $get, $create, $update] = (new OperationCompiler())->compile(UsersController::class, 'com_users');
+
+        self::assertArrayHasKey('password', $create->inputSchema['properties']);
+        self::assertArrayHasKey('password', $update->inputSchema['properties']);
+        self::assertNotContains('password', $create->inputSchema['required']);
+
+        foreach ([$get, $create, $update] as $operation) {
+            self::assertArrayNotHasKey('password', $operation->outputSchema['properties'], $operation->operationId);
+        }
+
+        // Groups are written as a list of identifiers and read as an object keyed by identifier.
+        self::assertContains(
+            ['type' => 'array', 'items' => ['type' => 'integer']],
+            $create->inputSchema['properties']['groups']['anyOf'],
+        );
+        self::assertContains('groups', $create->inputSchema['required']);
+    }
+
+    public function testTheGroupsOfALevelAreAListOrTheStoredJson(): void
+    {
+        [$list, $get] = (new OperationCompiler())->compile(LevelsController::class, 'com_users');
+
+        self::assertArrayHasKey('anyOf', $get->outputSchema['properties']['rules']);
+        self::assertSame('users.levels.list', $list->operationId);
     }
 }
