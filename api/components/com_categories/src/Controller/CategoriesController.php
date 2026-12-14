@@ -13,6 +13,8 @@ namespace Joomla\Component\Categories\Api\Controller;
 use Joomla\CMS\Filter\InputFilter;
 use Joomla\CMS\MVC\Controller\ApiController;
 use Joomla\CMS\Table\Category;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -23,6 +25,9 @@ use Joomla\CMS\Table\Category;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(context: [
+    new ContextParameter('extension', 'The component whose categories are meant, such as com_content.', authorises: true),
+])]
 class CategoriesController extends ApiController
 {
     /**

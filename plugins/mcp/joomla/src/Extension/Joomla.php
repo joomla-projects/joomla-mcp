@@ -11,9 +11,9 @@
 namespace Joomla\Plugin\MCP\Joomla\Extension;
 
 use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
+use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
-use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Plugin\MCP\Joomla\Resource\ApplicationConfig;
 use Joomla\Plugin\MCP\Joomla\Resource\SysInfo;
@@ -46,9 +46,12 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
         $provider = new WebserviceToolProvider(
             new OperationCompiler(),
             new WebserviceDispatcher(),
+            $this->getApplication(),
+            $this->getApplication()->getApiRouter(),
+            Log::createDelegatedLogger(),
         );
 
-        foreach ($provider->getTools(ArticlesController::class) as $tool) {
+        foreach ($provider->getTools() as $tool) {
             $event->addAbility($tool);
         }
     }

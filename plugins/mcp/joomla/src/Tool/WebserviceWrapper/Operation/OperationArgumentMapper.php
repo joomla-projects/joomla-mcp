@@ -34,10 +34,22 @@ final class OperationArgumentMapper
         foreach ($operation->pathParameters as $transportName => $parameter) {
             $argumentName = $parameter['argument'] ?? $transportName;
 
-            if (\array_key_exists($argumentName, $arguments)) {
-                $path[$transportName]    = $arguments[$argumentName];
-                $consumed[$argumentName] = true;
+            // A path parameter says which record or which context is meant; there is no operation that can do without.
+            if (!\array_key_exists($argumentName, $arguments)) {
+                throw new \InvalidArgumentException(\sprintf('Argument %s is required.', $argumentName));
             }
+
+            $allowed = $parameter['schema']['enum'] ?? null;
+
+            // A context value no route provides must not get through to the controller.
+            if (\is_array($allowed) && !\in_array($arguments[$argumentName], $allowed, true)) {
+                throw new \InvalidArgumentException(
+                    \sprintf('Argument %s must be one of: %s.', $argumentName, implode(', ', $allowed)),
+                );
+            }
+
+            $path[$transportName]    = $arguments[$argumentName];
+            $consumed[$argumentName] = true;
         }
 
         foreach ($operation->queryParameters as $transportName => $parameter) {

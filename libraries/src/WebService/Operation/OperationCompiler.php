@@ -13,6 +13,7 @@ namespace Joomla\CMS\WebService\Operation;
 use Doctrine\Inflector\InflectorFactory;
 use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\Router\Route;
 
 /**
  * Compiles convention-derived CRUD operations from an attributed Joomla API controller.
@@ -27,12 +28,14 @@ final class OperationCompiler
 
     /**
      * @param class-string $controllerClass
+     * @param string       $component       The component the controller belongs to, such as com_content.
+     * @param Route[]      $routes          The registered API routes; they supply the values of a declared context.
      *
      * @return list<OperationDefinition>
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function compile(string $controllerClass): array
+    public function compile(string $controllerClass, string $component, array $routes = []): array
     {
         $reflection = new \ReflectionClass($controllerClass);
         $attributes = $reflection->getAttributes(ResourceOperations::class);
@@ -43,7 +46,7 @@ final class OperationCompiler
 
         /** @var ResourceOperations $configuration */
         $configuration = $attributes[0]->newInstance();
-        $convention    = $this->deriveConvention($reflection, $configuration);
+        $convention    = $this->deriveConvention($reflection, $configuration, $component);
         $resourceClass = $convention['resourceClass'];
         $queryClass    = $convention['queryClass'];
         $basePath      = $convention['basePath'];
@@ -64,7 +67,7 @@ final class OperationCompiler
         $listQuerySchema = $this->withPagination($querySchema);
         $idSchema        = ['type' => 'integer', 'minimum' => 1, 'description' => 'The resource identifier.'];
 
-        return [
+        $operations = [
             new OperationDefinition(
                 operationId: $prefix . '.list',
                 method: 'GET',
@@ -159,6 +162,97 @@ final class OperationCompiler
                 tags: [$tag],
             ),
         ];
+
+        $context = [];
+
+        foreach ($configuration->context as $parameter) {
+            $values = $this->routeDefaults($routes, $component, $controller, $parameter->name);
+
+            // No route leads to the controller with this context, so its operations cannot be reached.
+            if ($values === []) {
+                return [];
+            }
+
+            $context[] = [$parameter, $values];
+        }
+
+        return array_map(
+            fn (OperationDefinition $operation) => $this->withContext($operation, $context),
+            $operations,
+        );
+    }
+
+    /**
+     * Collects the values the routes to a controller set for one of their defaults.
+     *
+     * A route carries defaults next to the component it belongs to, such as the extension whose categories it
+     * serves. Every web services plugin that mounts the controller contributes a value.
+     *
+     * @param Route[] $routes
+     *
+     * @return list<string|int>
+     */
+    private function routeDefaults(array $routes, string $component, string $controller, string $name): array
+    {
+        $values = [];
+
+        foreach ($routes as $route) {
+            $defaults = $route->getDefaults();
+
+            if (
+                ($defaults['component'] ?? null) !== $component
+                || explode('.', (string) $route->getController(), 2)[0] !== $controller
+                || !\array_key_exists($name, $defaults)
+                || \in_array($defaults[$name], $values, true)
+            ) {
+                continue;
+            }
+
+            $values[] = $defaults[$name];
+        }
+
+        return $values;
+    }
+
+    /**
+     * Makes the context of a controller a required parameter of an operation.
+     *
+     * The value travels like a path parameter: the dispatcher puts it into the request where the route default
+     * would have been.
+     *
+     * @param list<array{0: ContextParameter, 1: list<string|int>}> $context The parameters and their route values
+     */
+    private function withContext(OperationDefinition $operation, array $context): OperationDefinition
+    {
+        if ($context === []) {
+            return $operation;
+        }
+
+        $inputSchema    = $operation->inputSchema;
+        $pathParameters = $operation->pathParameters;
+        $acl            = $operation->acl;
+        $properties     = [];
+
+        foreach ($context as [$parameter, $values]) {
+            $schema                           = $parameter->getSchema($values);
+            $properties[$parameter->name]     = $schema;
+            $pathParameters[$parameter->name] = $this->parameter($parameter->name, $schema);
+
+            if ($parameter->getComponents($values) !== []) {
+                $acl['contextComponents'] = $parameter->getComponents($values);
+            }
+        }
+
+        $inputSchema['properties'] = $properties + ($inputSchema['properties'] ?? []);
+        $inputSchema['required']   = array_values(array_unique(
+            [...array_keys($properties), ...($inputSchema['required'] ?? [])],
+        ));
+
+        return new OperationDefinition(...array_merge(get_object_vars($operation), [
+            'inputSchema'    => $inputSchema,
+            'pathParameters' => $pathParameters,
+            'acl'            => $acl,
+        ]));
     }
 
     /**
@@ -173,30 +267,28 @@ final class OperationCompiler
      *     operationPrefix: string
      * }
      */
-    private function deriveConvention(\ReflectionClass $controller, ResourceOperations $configuration): array
-    {
-        if (!preg_match(
-            '/^Joomla\\\\Component\\\\([^\\\\]+)\\\\Api\\\\Controller$/',
-            $controller->getNamespaceName(),
-            $matches,
-        )) {
-            throw new \LogicException(
-                \sprintf(
-                    'The controller namespace %s does not follow the Joomla API convention.',
-                    $controller->getNamespaceName(),
-                ),
-            );
+    private function deriveConvention(
+        \ReflectionClass $controller,
+        ResourceOperations $configuration,
+        string $component,
+    ): array {
+        $namespace = $controller->getNamespaceName();
+
+        // The definitions live next to the controllers, whatever namespace the component uses.
+        $apiNamespace = preg_replace('/\\\\Controller$/', '', $namespace, 1, $found);
+
+        if ($found !== 1) {
+            throw new \LogicException(\sprintf('The controller namespace %s does not end in Controller.', $namespace));
         }
 
-        $componentName  = $matches[1];
-        $component      = strtolower($componentName);
+        $component      = preg_replace('/^com_/', '', $component);
         $controllerName = preg_replace('/Controller$/', '', $controller->getShortName());
         $collection     = strtolower($controllerName);
         $inflector      = InflectorFactory::create()->build();
         $resource       = $inflector->singularize($controllerName);
         $resourceClass  = $configuration->resourceClass
-            ?? \sprintf('Joomla\\Component\\%s\\Api\\Definition\\Resource\\%s', $componentName, $resource);
-        $queryClass = \sprintf('Joomla\\Component\\%s\\Api\\Definition\\ListQuery\\%s', $componentName, $controllerName);
+            ?? \sprintf('%s\\Definition\\Resource\\%s', $apiNamespace, $resource);
+        $queryClass = \sprintf('%s\\Definition\\ListQuery\\%s', $apiNamespace, $controllerName);
 
         if (!class_exists($resourceClass)) {
             throw new \LogicException(

@@ -20,7 +20,7 @@ final class ResourceSchemaFactoryTest extends TestCase
         self::assertArrayHasKey('articletext', $schema['properties']);
         self::assertArrayNotHasKey('text', $schema['properties']);
         self::assertSame('*', $schema['properties']['language']['default']);
-        self::assertSame('integer', $schema['properties']['tags']['items']['type']);
+        self::assertContains(['type' => 'array', 'items' => ['type' => 'integer']], $schema['properties']['tags']['anyOf']);
         self::assertTrue($schema['additionalProperties']);
     }
 
@@ -50,7 +50,8 @@ final class ResourceSchemaFactoryTest extends TestCase
         $schema = (new SchemaFactory())->create(Article::class, OperationType::READ);
 
         self::assertTrue($schema['properties']['id']['readOnly']);
-        self::assertSame('object', $schema['properties']['tags']['items']['type']);
+        // Tags are read as a map of identifier to title, or as an empty list.
+        self::assertSame([['type' => 'object'], ['type' => 'array']], $schema['properties']['tags']['anyOf']);
         self::assertSame('date-time', $schema['properties']['created']['format']);
         // Read exposes the combined body as text; the write-only articletext is absent.
         self::assertArrayHasKey('text', $schema['properties']);
