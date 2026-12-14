@@ -11,7 +11,10 @@ namespace Joomla\Component\MCP\Administrator\Controller;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Component\MCP\Administrator\Helper\ConnectionCheck;
 use Joomla\Component\MCP\Administrator\Helper\TokenHelper;
+use Joomla\Http\HttpFactory;
 
 /**
  * MCP Controller for a single record.
@@ -73,5 +76,39 @@ class McpController extends FormController
 
         // Redirect back to the edit view
         $this->setRedirect(Route::_('index.php?option=com_mcp&view=mcp&layout=edit&id=' . $id, false));
+    }
+
+    /**
+     * Method to test the connection to the MCP endpoint with the client token.
+     *
+     * @return  void
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function testConnection()
+    {
+        // Check for request forgeries.
+        $this->checkToken();
+
+        $id   = $this->input->getInt('id');
+        $item = $id ? $this->getModel()->getItem($id) : false;
+
+        if (!$item || !$item->id) {
+            $this->setRedirect(Route::_('index.php?option=com_mcp&view=mcps', false), Text::_('COM_MCP_ERROR_ITEM_NOT_FOUND'), 'error');
+
+            return;
+        }
+
+        $http   = (new HttpFactory())->getHttp(['follow_location' => false]);
+        $result = (new ConnectionCheck($http))->run(Uri::root() . 'api/index.php/v1/mcp', $item->client_token);
+
+        // The arguments can contain text from the response
+        $args = array_map(fn (string $arg): string => htmlspecialchars($arg, ENT_QUOTES, 'UTF-8'), $result['args']);
+
+        $this->setRedirect(
+            Route::_('index.php?option=com_mcp&view=mcp&layout=edit&id=' . $id, false),
+            Text::sprintf($result['key'], ...$args),
+            $result['type']
+        );
     }
 }

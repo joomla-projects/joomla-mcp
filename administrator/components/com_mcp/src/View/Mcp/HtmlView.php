@@ -43,11 +43,14 @@ class HtmlView extends BaseHtmlView
         $isNew = ($this->item->id == 0);
         ToolbarHelper::title($isNew ? Text::_('COM_MCP_FORM_TITLE_NEW') : Text::_('COM_MCP_FORM_TITLE_EDIT'), 'cog');
 
-        // Add regenerate token button for existing items
+        // Add regenerate token and test connection buttons for existing items
         if (!$isNew) {
             $toolbar = $this->getDocument()->getToolbar();
             $toolbar->standardButton('refresh', 'COM_MCP_TOOLBAR_REGENERATE_TOKEN', 'mcp.regenerateToken')
                 ->icon('icon-refresh')
+                ->listCheck(false);
+            $toolbar->standardButton('link', 'COM_MCP_TOOLBAR_TEST_CONNECTION', 'mcp.testConnection')
+                ->icon('icon-link')
                 ->listCheck(false);
         }
 
