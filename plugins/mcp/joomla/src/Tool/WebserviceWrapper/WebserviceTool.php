@@ -11,6 +11,7 @@ namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper;
 
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
+use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationArgumentMapper;
@@ -47,7 +48,7 @@ final class WebserviceTool implements ToolInterface
             'title'       => $this->operation->title,
             'description' => $this->operation->description,
             'inputSchema' => $this->operation->inputSchema,
-            'annotations' => $this->operation->annotations,
+            'annotations' => $this->getAnnotations(),
         ];
 
         if ($this->operation->outputSchema !== null) {
@@ -59,13 +60,49 @@ final class WebserviceTool implements ToolInterface
         return $schema;
     }
 
+    /**
+     * Applies the rules of the backend: every use of a component needs access to it, and writing needs the action
+     * on the component as well. The controller still decides about the single record when the tool runs.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    /**
+     * Tells a client what kind of change the tool makes, going by the HTTP method of the operation.
+     *
+     * @return array<string, bool>
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getAnnotations(): array
+    {
+        $method = $this->operation->method;
+
+        return [
+            'readOnlyHint'    => \in_array($method, ['GET', 'HEAD', 'OPTIONS'], true),
+            'destructiveHint' => $method === 'DELETE',
+            'idempotentHint'  => \in_array($method, ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'], true),
+        ];
+    }
+
+    /**
+     * A web service tool is offered whatever the user may do.
+     *
+     * A client reads the list of tools once, while permissions change and are often granted for single records only.
+     * So the list says nothing about them. The web service checks every call: its dispatcher for access to the
+     * component, its controller and model for the record.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function isAuthorised(User $user): bool
+    {
+        return true;
+    }
+
     public function execute(array $params): ToolResult
     {
         try {
-            $result = $this->resultMapper->map(
-                $this->operation,
-                $this->dispatcher->dispatch($this->operation, $this->argumentMapper->map($this->operation, $params)),
-            );
+            $input  = $this->argumentMapper->map($this->operation, $params);
+            $result = $this->resultMapper->map($this->operation, $this->dispatcher->dispatch($this->operation, $input));
 
             $structured = $this->structuredContent($result);
             $text       = $this->formatBody($structured ?? $result->body, $result->statusCode);
@@ -114,8 +151,15 @@ final class WebserviceTool implements ToolInterface
     {
         return [
             'type'       => 'object',
-            'properties' => ['items' => $schema],
-            'required'   => ['items'],
+            'properties' => [
+                'items' => $schema,
+                'meta'  => [
+                    'type'                 => 'object',
+                    'description'          => 'Paging information of the list, such as total-pages.',
+                    'additionalProperties' => true,
+                ],
+            ],
+            'required' => ['items'],
         ];
     }
 
@@ -132,7 +176,11 @@ final class WebserviceTool implements ToolInterface
             return null;
         }
 
-        return $this->isCollection() ? ['items' => $result->body] : $result->body;
+        if (!$this->isCollection()) {
+            return $result->body;
+        }
+
+        return ['items' => $result->body] + ($result->meta !== null ? ['meta' => $result->meta] : []);
     }
 
     private function formatBody(mixed $body, int $statusCode): string

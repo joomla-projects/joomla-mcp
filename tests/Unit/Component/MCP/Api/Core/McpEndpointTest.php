@@ -10,6 +10,9 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Api\Core;
 
+use Joomla\CMS\MCP\Prompt\PromptInterface;
+use Joomla\CMS\MCP\Prompt\PromptMessage;
+use Joomla\CMS\MCP\Prompt\PromptResult;
 use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Resource\ResourceResult;
 use Joomla\CMS\MCP\Resource\ResourceTemplateInterface;
@@ -483,5 +486,73 @@ class McpEndpointTest extends UnitTestCase
         $resource->method('getMimeType')->willReturn('');
 
         return $resource;
+    }
+
+    /**
+     * Invoke a private endpoint converter and return the JSON wire format
+     *
+     * @param string $method    The converter method
+     * @param mixed  $argument  The value to convert
+     *
+     * @return array
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function convert(string $method, mixed $argument): array
+    {
+        $endpoint = new McpEndpoint(
+            $this->createMock(AbilityRegistry::class),
+            $this->createMock(AuthServiceInterface::class)
+        );
+
+        $converted = (new \ReflectionMethod(McpEndpoint::class, $method))->invoke($endpoint, $argument);
+
+        return json_decode(json_encode($converted), true);
+    }
+
+    /**
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testAPromptResultIsConvertedToTheWireFormat(): void
+    {
+        $result = PromptResult::fromMessages(PromptMessage::user('Question'), PromptMessage::assistant('Answer'))
+            ->withDescription('A dialogue');
+
+        $this->assertSame(
+            [
+                'messages' => [
+                    ['role' => 'user', 'content' => ['type' => 'text', 'text' => 'Question']],
+                    ['role' => 'assistant', 'content' => ['type' => 'text', 'text' => 'Answer']],
+                ],
+                'description' => 'A dialogue',
+            ],
+            $this->convert('toGetPromptResult', $result)
+        );
+    }
+
+    /**
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testPromptsAreListedWithTheirArguments(): void
+    {
+        $prompt = $this->createMock(PromptInterface::class);
+        $prompt->method('getName')->willReturn('summarise');
+        $prompt->method('getTitle')->willReturn('Summarise');
+        $prompt->method('getDescription')->willReturn('Summarise an article');
+        $prompt->method('getArguments')->willReturn([['name' => 'id', 'required' => true]]);
+
+        // A prompt without a name is invalid and must not take the valid one down with it.
+        $invalid = $this->createMock(PromptInterface::class);
+        $invalid->method('getName')->willReturn('');
+
+        $list = $this->convert('toListPromptsResult', [$prompt, $invalid])['prompts'];
+
+        $this->assertCount(1, $list);
+        $this->assertSame('summarise', $list[0]['name']);
+        $this->assertSame([['name' => 'id', 'required' => true]], $list[0]['arguments']);
     }
 }

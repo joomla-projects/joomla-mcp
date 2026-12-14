@@ -8,11 +8,18 @@
  * @license     GNU General Public License version 2 or later; see LICENSE.txt
  */
 
+declare(strict_types=1);
+
 namespace Joomla\Plugin\MCP\Joomla\Tool\ResourceRead;
 
 use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
+use Joomla\CMS\User\User;
+
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
 /**
  * Exposes a resource as a read-only tool.
@@ -36,6 +43,16 @@ final class ResourceReadTool implements ToolInterface
         private readonly string $name,
         private readonly string $description,
     ) {
+    }
+
+    /**
+     * The tool returns what the resource returns, so it is offered to whoever may read the resource.
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function isAuthorised(User $user): bool
+    {
+        return $this->resource->isAuthorised($user);
     }
 
     public function getName(): string

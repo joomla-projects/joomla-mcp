@@ -5,10 +5,17 @@ namespace Joomla\Plugin\MCP\Joomla\Resource;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Resource\ResourceResult;
+use Joomla\CMS\User\User;
 use Joomla\CMS\Version;
 
 class SysInfo implements ResourceInterface
 {
+    public function isAuthorised(User $user): bool
+    {
+        // System information is restricted to super users in the backend.
+        return $user->authorise('core.admin');
+    }
+
     public function getName(): string
     {
         return "sysInfo";

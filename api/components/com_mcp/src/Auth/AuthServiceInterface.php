@@ -29,9 +29,9 @@ interface AuthServiceInterface
      *
      * @param   string                  $token
      *
-     * @return TokenInfo|null The token information. Null if the token is invalid or expired.
+     * @return ClientConnection|null The client the token belongs to. Null if the token is invalid or expired.
      *
      * @since __DEPLOY_VERSION__
      */
-    public function validateToken(string $token): ?TokenInfo;
+    public function validateToken(string $token): ?ClientConnection;
 }

@@ -9,6 +9,8 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation;
 
+use Joomla\CMS\WebService\Definition\Resource\ResourceHydrator;
+use Joomla\CMS\WebService\Definition\Resource\ResourceNormaliser;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -16,133 +18,86 @@ use Joomla\CMS\WebService\Operation\OperationDefinition;
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
- * Converts a raw JSON:API result of the web service dispatcher into the flat structure an operation's output schema
+ * Converts the raw JSON:API result of the web service dispatcher into the resources an operation's output schema
  * declares. This is the counterpart of the OperationArgumentMapper.
+ *
+ * A document is unpacked into flat rows, which are then run through the resource definition the schema was generated
+ * from. Schema and output therefore follow the same rules for hidden properties, dates and nested objects.
  *
  * @since  __DEPLOY_VERSION__
  */
 final class OperationResultMapper
 {
+    public function __construct(
+        private readonly ResourceHydrator $hydrator = new ResourceHydrator(),
+        private readonly ResourceNormaliser $normaliser = new ResourceNormaliser(),
+    ) {
+    }
+
     public function map(OperationDefinition $operation, OperationResult $result): OperationResult
     {
-        // Only a successful response carries a JSON:API resource to flatten. An error response carries an error body
+        // Only a successful response carries a JSON:API document to unpack. An error response carries an error body
         // whose message must survive verbatim, so it is passed through untouched.
-        if (!$result->isSuccessful()) {
+        if (
+            !$result->isSuccessful()
+            || !\is_array($result->body)
+            || !\is_array($result->body['data'] ?? null)
+        ) {
             return $result;
         }
 
-        // Joomla emits dates in its stored Y-m-d H:i:s format. The argument mapper converts a date-time argument to
-        // that format on the way in; this converts it back to the RFC 3339 the schema declares on the way out.
-        $body = $this->normaliseOutputFormats(
-            $this->normaliseResponseBody($result->body),
-            $operation->outputSchema,
-        );
+        $data = $result->body['data'];
+        $row  = fn (array $resource): array => $this->project($operation, $this->flatten($resource));
+        $body = array_is_list($data) ? array_map($row, $data) : $row($data);
+        $meta = \is_array($result->body['meta'] ?? null) && $result->body['meta'] !== [] ? $result->body['meta'] : null;
 
-        return new OperationResult($result->statusCode, $body, $result->mediaType);
+        return new OperationResult($result->statusCode, $body, $meta);
     }
 
     /**
-     * Recursively converts every value the schema marks as a date-time from Joomla's stored format to RFC 3339.
+     * Runs a flat row through the operation's resource definition, if the operation returns a resource.
      *
-     * @param array<string, mixed>|null $schema
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
      */
-    private function normaliseOutputFormats(mixed $body, ?array $schema): mixed
+    private function project(OperationDefinition $operation, array $row): array
     {
-        if ($schema === null) {
-            return $body;
+        if ($operation->resourceClass === null || $operation->responseType === null) {
+            return $row;
         }
 
-        if (($schema['type'] ?? null) === 'array' && \is_array($body)) {
-            $items = \is_array($schema['items'] ?? null) ? $schema['items'] : null;
-
-            return array_map(fn ($value): mixed => $this->normaliseOutputFormats($value, $items), $body);
-        }
-
-        if (!\is_array($body) || !\is_array($schema['properties'] ?? null)) {
-            return $body;
-        }
-
-        foreach ($schema['properties'] as $name => $propertySchema) {
-            if (!\array_key_exists($name, $body) || !\is_array($propertySchema)) {
-                continue;
-            }
-
-            if (isset($propertySchema['properties']) || ($propertySchema['type'] ?? null) === 'array') {
-                $body[$name] = $this->normaliseOutputFormats($body[$name], $propertySchema);
-                continue;
-            }
-
-            if (($propertySchema['format'] ?? null) === 'date-time') {
-                $body[$name] = $this->toRfc3339($body[$name]);
-            }
-        }
-
-        return $body;
+        return $this->normaliser->normalise(
+            $this->hydrator->hydrate($operation->resourceClass, $row, $operation->responseType),
+            $operation->responseType,
+        );
     }
 
     /**
-     * Formats a stored Joomla date-time as RFC 3339 in UTC. A null, empty or zero-date sentinel becomes null; a value
-     * that cannot be parsed is left untouched rather than discarded.
-     */
-    private function toRfc3339(mixed $value): mixed
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (!\is_string($value)) {
-            return $value;
-        }
-
-        if ($value === '' || str_starts_with($value, '0000-00-00')) {
-            return null;
-        }
-
-        try {
-            return (new \DateTimeImmutable($value, new \DateTimeZone('UTC')))
-                ->format(\DateTimeInterface::RFC3339);
-        } catch (\Exception) {
-            return $value;
-        }
-    }
-
-    private function normaliseResponseBody(mixed $body): mixed
-    {
-        if (!\is_array($body) || !\array_key_exists('data', $body)) {
-            return $body;
-        }
-
-        return $this->normaliseJsonApiData($body['data']);
-    }
-
-    private function normaliseJsonApiData(mixed $data): mixed
-    {
-        if (!\is_array($data)) {
-            return $data;
-        }
-
-        if (array_is_list($data)) {
-            return array_map($this->normaliseJsonApiResource(...), $data);
-        }
-
-        return $this->normaliseJsonApiResource($data);
-    }
-
-    /**
+     * Merges the attributes, the identifier and the relationships of a JSON:API resource into one flat row. A
+     * relationship such as the category of an article is not an attribute, so it is only taken over when no attribute
+     * of the same name exists.
+     *
      * @param array<string, mixed> $resource
      *
      * @return array<string, mixed>
      */
-    private function normaliseJsonApiResource(array $resource): array
+    private function flatten(array $resource): array
     {
-        $normalised = \is_array($resource['attributes'] ?? null) ? $resource['attributes'] : [];
+        $row = \is_array($resource['attributes'] ?? null) ? $resource['attributes'] : [];
 
-        if (\array_key_exists('id', $resource) && !\array_key_exists('id', $normalised)) {
-            $normalised['id'] = ctype_digit((string) $resource['id'])
-                ? (int) $resource['id']
-                : $resource['id'];
+        if (\array_key_exists('id', $resource) && !\array_key_exists('id', $row)) {
+            $row['id'] = $resource['id'];
         }
 
-        return $normalised;
+        foreach (\is_array($resource['relationships'] ?? null) ? $resource['relationships'] : [] as $name => $relationship) {
+            if (!\is_array($relationship) || !\array_key_exists('data', $relationship) || \array_key_exists($name, $row)) {
+                continue;
+            }
+
+            $row[$name] = $relationship['data'];
+        }
+
+        return $row;
     }
 }

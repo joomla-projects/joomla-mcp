@@ -13,9 +13,13 @@ namespace Joomla\CMS\WebService\Operation;
 use Doctrine\Inflector\InflectorFactory;
 use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\Router\Route;
 
 /**
- * Compiles convention-derived CRUD operations from an attributed Joomla API controller.
+ * Describes the operations of an attributed Joomla API controller from the routes that lead to it.
+ *
+ * The result is faithful to the API: one operation for each route, with the path and method of that route. What a
+ * consumer makes of it, such as one tool for all contexts of a controller, is up to the consumer.
  *
  * @since  __DEPLOY_VERSION__
  */
@@ -26,131 +30,245 @@ final class OperationCompiler
     }
 
     /**
+     * Describes the operations the routes to a controller stand for, one for each route.
+     *
      * @param class-string $controllerClass
+     * @param Route[]      $routes          The API routes that lead to the controller. They decide which operations
+     *                                      exist, with which method, path and path parameters, and whether they
+     *                                      are public.
      *
      * @return list<OperationDefinition>
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function compile(string $controllerClass): array
+    public function compile(string $controllerClass, array $routes): array
     {
         $reflection = new \ReflectionClass($controllerClass);
         $attributes = $reflection->getAttributes(ResourceOperations::class);
 
-        if ($attributes === []) {
+        // A controller no route leads to is not part of the API.
+        if ($attributes === [] || $routes === []) {
             return [];
         }
 
         /** @var ResourceOperations $configuration */
         $configuration = $attributes[0]->newInstance();
-        $convention    = $this->deriveConvention($reflection, $configuration);
-        $resourceClass = $convention['resourceClass'];
-        $queryClass    = $convention['queryClass'];
-        $basePath      = $convention['basePath'];
-        $controller    = $convention['controller'];
-        $prefix        = $convention['operationPrefix'];
-        $component     = $convention['component'];
-        $tag           = ucfirst($convention['collection']);
+        $convention    = $this->deriveConvention($reflection, $configuration, $routes);
+        $operations    = [];
 
-        $readSchema   = $this->schemaFactory->create($resourceClass, OperationType::READ);
-        $listSchema   = $this->schemaFactory->create($resourceClass, OperationType::LIST);
-        $createSchema = $this->schemaFactory->create($resourceClass, OperationType::CREATE);
-        $updateSchema = $this->schemaFactory->create($resourceClass, OperationType::UPDATE);
-        $querySchema  = class_exists($queryClass)
-            ? $this->schemaFactory->create($queryClass)
-            : $this->emptyObjectSchema();
-        // Pagination is a framework concern the API controller reads for every list endpoint, so it is added here for
-        // every resource rather than declared on each query DTO.
-        $listQuerySchema = $this->withPagination($querySchema);
-        $idSchema        = ['type' => 'integer', 'minimum' => 1, 'description' => 'The resource identifier.'];
+        foreach ($routes as $route) {
+            // The first route names the controller. A route that leads elsewhere says nothing about it.
+            if (
+                ($route->getDefaults()['component'] ?? null) !== $convention['component']
+                || explode('.', (string) $route->getController(), 2)[0] !== $convention['controller']
+            ) {
+                continue;
+            }
 
-        return [
-            new OperationDefinition(
-                operationId: $prefix . '.list',
-                method: 'GET',
-                path: $basePath,
-                controller: $controller,
-                task: 'displayList',
-                title: 'List ' . $convention['collection'],
-                description: 'Returns a filtered list of ' . $convention['collection'] . '.',
-                inputSchema: $listQuerySchema,
-                outputSchema: ['type' => 'array', 'items' => $listSchema],
-                queryParameters: $this->queryParameters($listQuerySchema),
-                acl: ['component' => $component],
-                annotations: $this->annotations('GET'),
-                exposeToMcp: $configuration->exposeToMcp,
-                public: $configuration->publicGets,
-                tags: [$tag],
-            ),
-            new OperationDefinition(
-                operationId: $prefix . '.get',
-                method: 'GET',
-                path: $basePath . '/:id',
-                controller: $controller,
-                task: 'displayItem',
-                title: 'Get ' . $convention['resource'],
-                description: 'Returns one ' . $convention['resource'] . ' by identifier.',
-                inputSchema: $this->objectSchema(['id' => $idSchema], ['id']),
-                outputSchema: $readSchema,
-                pathParameters: ['id' => $this->parameter('id', $idSchema)],
-                acl: ['component' => $component],
-                annotations: $this->annotations('GET'),
-                exposeToMcp: $configuration->exposeToMcp,
-                public: $configuration->publicGets,
-                tags: [$tag],
-            ),
-            new OperationDefinition(
-                operationId: $prefix . '.create',
-                method: 'POST',
-                path: $basePath,
-                controller: $controller,
-                task: 'add',
-                title: 'Create ' . $convention['resource'],
-                description: 'Creates a new ' . $convention['resource'] . '.',
-                inputSchema: $createSchema,
-                outputSchema: $readSchema,
-                requestBodySchema: $createSchema,
-                acl: ['component' => $component, 'action' => 'core.create'],
-                annotations: $this->annotations('POST'),
-                exposeToMcp: $configuration->exposeToMcp,
-                successStatus: 201,
-                tags: [$tag],
-            ),
-            new OperationDefinition(
-                operationId: $prefix . '.update',
-                method: 'PATCH',
-                path: $basePath . '/:id',
-                controller: $controller,
-                task: 'edit',
-                title: 'Update ' . $convention['resource'],
-                description: 'Updates selected properties of an existing ' . $convention['resource'] . '.',
-                inputSchema: $this->mergeInputSchemas($idSchema, $updateSchema),
-                outputSchema: $readSchema,
-                requestBodySchema: $updateSchema,
-                pathParameters: ['id' => $this->parameter('id', $idSchema)],
-                acl: ['component' => $component, 'action' => 'core.edit', 'resourceParameter' => 'id'],
-                annotations: $this->annotations('PATCH'),
-                exposeToMcp: $configuration->exposeToMcp,
-                tags: [$tag],
-            ),
-            new OperationDefinition(
-                operationId: $prefix . '.delete',
-                method: 'DELETE',
-                path: $basePath . '/:id',
-                controller: $controller,
-                task: 'delete',
-                title: 'Delete ' . $convention['resource'],
-                description: 'Deletes an existing ' . $convention['resource'] . '.',
-                inputSchema: $this->objectSchema(['id' => $idSchema], ['id']),
-                outputSchema: null,
-                pathParameters: ['id' => $this->parameter('id', $idSchema)],
-                acl: ['component' => $component, 'action' => 'core.delete', 'resourceParameter' => 'id'],
-                annotations: $this->annotations('DELETE'),
-                exposeToMcp: $configuration->exposeToMcp,
-                successStatus: 204,
-                tags: [$tag],
-            ),
-        ];
+            // Only the tasks of the API controller are known so far. A task of its own needs a description of its own.
+            $task = ResourceTask::tryFrom(explode('.', (string) $route->getController(), 2)[1] ?? '');
+
+            if ($task === null) {
+                continue;
+            }
+
+            $context = $this->getRouteContext($route, $configuration->context);
+
+            // A route that does not say which context it serves cannot reach the records of the controller.
+            if ($context === null) {
+                continue;
+            }
+
+            $operation = $this->createOperation($task, $route, $context, $convention, $configuration);
+
+            $operations[$operation->operationId] ??= $operation;
+        }
+
+        return array_values($operations);
+    }
+
+    /**
+     * Describes the operation a route to a task of the API controller stands for.
+     *
+     * @param array<string, string|int> $context     The values the route sets for the context of the controller
+     * @param array<string, mixed>      $convention  See deriveConvention()
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createOperation(
+        ResourceTask $task,
+        Route $route,
+        array $context,
+        array $convention,
+        ResourceOperations $configuration,
+    ): OperationDefinition {
+        $resourceClass   = $convention['resourceClass'];
+        $resource        = $convention['resource'];
+        $collection      = $convention['collection'];
+        $name            = $convention['operationPrefix'] . '.' . $task->getVerb();
+        $pathParameters  = $this->getPathParameters($route);
+        $pathSchemas     = array_map(static fn (array $parameter) => $parameter['schema'], $pathParameters);
+        $requestType     = $task->getRequestType();
+        $responseType    = $task->getResponseType();
+        $bodySchema      = $requestType === null ? [] : $this->schemaFactory->create($resourceClass, $requestType);
+        $queryParameters = [];
+
+        $acl = ['component' => $convention['component']];
+
+        if ($task->getAclAction() !== null) {
+            $acl['action'] = $task->getAclAction();
+
+            // The permission can be granted for the single record the path names.
+            if ($task !== ResourceTask::CREATE && \array_key_exists('id', $pathParameters)) {
+                $acl['resourceParameter'] = 'id';
+            }
+        }
+
+        $contextParameters = [];
+
+        foreach ($configuration->context as $parameter) {
+            $contextParameters[$parameter->name] = $parameter;
+
+            if ($parameter->getComponents([$context[$parameter->name]]) !== []) {
+                $acl['contextComponents'] = $parameter->getComponents([$context[$parameter->name]]);
+            }
+        }
+
+        switch ($task) {
+            case ResourceTask::LIST:
+                $queryClass  = $convention['queryClass'];
+                $querySchema = class_exists($queryClass)
+                    ? $this->schemaFactory->create($queryClass)
+                    : $this->emptyObjectSchema();
+
+                // Pagination is a framework concern the API controller reads for every list endpoint, so it is added
+                // here for every resource rather than declared on each query DTO.
+                $querySchema     = $this->withPagination($querySchema);
+                $queryParameters = $this->queryParameters($querySchema);
+                $inputSchema     = $this->addPathParameters($pathSchemas, $querySchema);
+                $outputSchema    = ['type' => 'array', 'items' => $this->schemaFactory->create($resourceClass, $responseType)];
+                $title           = 'List ' . $collection;
+                $description     = 'Returns a filtered list of ' . $collection . '.';
+                break;
+
+            case ResourceTask::READ:
+                $title       = 'Get ' . $resource;
+                $description = 'Returns one ' . $resource . ' by identifier.';
+                break;
+
+            case ResourceTask::CREATE:
+                $title       = 'Create ' . $resource;
+                $description = 'Creates a new ' . $resource . '.';
+                break;
+
+            case ResourceTask::UPDATE:
+                $title       = 'Update ' . $resource;
+                $description = 'Updates selected properties of an existing ' . $resource . '.';
+                break;
+
+            case ResourceTask::DELETE:
+                $title       = 'Delete ' . $resource;
+                $description = 'Deletes an existing ' . $resource . '.';
+                break;
+        }
+
+        return new OperationDefinition(
+            operationId: $this->createOperationId($name, $context),
+            name: $name,
+            method: $route->getMethods()[0] ?? 'GET',
+            path: $route->getPattern(),
+            controller: $convention['controller'],
+            task: $task->value,
+            title: $title,
+            description: $description,
+            inputSchema: $inputSchema ?? $this->addPathParameters($pathSchemas, $bodySchema),
+            outputSchema: $outputSchema
+                ?? ($responseType === null ? null : $this->schemaFactory->create($resourceClass, $responseType)),
+            requestBodySchema: $bodySchema,
+            queryParameters: $queryParameters,
+            pathParameters: $pathParameters,
+            acl: $acl,
+            context: $context,
+            contextParameters: $contextParameters,
+            exposeToMcp: $configuration->exposeToMcp,
+            public: (bool) ($route->getDefaults()['public'] ?? false),
+            successStatus: $task->getSuccessStatus(),
+            tags: [ucfirst($collection)],
+            resourceClass: $responseType === null ? null : $resourceClass,
+            responseType: $responseType,
+        );
+    }
+
+    /**
+     * Names an operation uniquely. Routes that lead to the same task for different contexts share their name, so the
+     * values of the context tell them apart.
+     *
+     * @param array<string, string|int> $context
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createOperationId(string $name, array $context): string
+    {
+        foreach ($context as $value) {
+            $name .= '.' . preg_replace('/[^A-Za-z0-9_]+/', '_', (string) $value);
+        }
+
+        return $name;
+    }
+
+    /**
+     * Reads the values a route sets for the context of the controller.
+     *
+     * A route carries defaults next to the component it belongs to, such as the extension whose categories it
+     * serves. Every web services plugin that mounts the controller contributes a route with a value of its own.
+     *
+     * @param list<ContextParameter> $parameters
+     *
+     * @return array<string, string|int>|null Null when the route lacks one of the values.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getRouteContext(Route $route, array $parameters): ?array
+    {
+        $defaults = $route->getDefaults();
+        $context  = [];
+
+        foreach ($parameters as $parameter) {
+            if (!\array_key_exists($parameter->name, $defaults)) {
+                return null;
+            }
+
+            $context[$parameter->name] = $defaults[$parameter->name];
+        }
+
+        return $context;
+    }
+
+    /**
+     * Describes the variables of a route as parameters of the operation.
+     *
+     * @return array<string, array{argument: string, schema: array<string, mixed>, rule?: string}>
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getPathParameters(Route $route): array
+    {
+        $parameters = [];
+        $rules      = $route->getRules();
+
+        foreach ($route->getRouteVariables() as $name) {
+            $schema = $name === 'id'
+                ? ['type' => 'integer', 'minimum' => 1, 'description' => 'The resource identifier.']
+                : ['type' => 'string'];
+
+            $parameters[$name] = $this->parameter($name, $schema);
+
+            if (isset($rules[$name])) {
+                $parameters[$name]['rule'] = $rules[$name];
+            }
+        }
+
+        return $parameters;
     }
 
     /**
@@ -160,35 +278,41 @@ final class OperationCompiler
      *     resource: string,
      *     resourceClass: class-string,
      *     queryClass: class-string,
-     *     basePath: string,
      *     controller: string,
      *     operationPrefix: string
      * }
      */
-    private function deriveConvention(\ReflectionClass $controller, ResourceOperations $configuration): array
-    {
-        if (!preg_match(
-            '/^Joomla\\\\Component\\\\([^\\\\]+)\\\\Api\\\\Controller$/',
-            $controller->getNamespaceName(),
-            $matches,
-        )) {
-            throw new \LogicException(
-                \sprintf(
-                    'The controller namespace %s does not follow the Joomla API convention.',
-                    $controller->getNamespaceName(),
-                ),
-            );
+    private function deriveConvention(
+        \ReflectionClass $controller,
+        ResourceOperations $configuration,
+        array $routes,
+    ): array {
+        // The routes name the component and the controller, the way the API router hands them to the dispatcher.
+        $component      = (string) ($routes[0]->getDefaults()['component'] ?? '');
+        $routedName     = explode('.', (string) $routes[0]->getController(), 2)[0];
+
+        $namespace = $controller->getNamespaceName();
+
+        // The definitions live next to the controllers, whatever namespace the component uses.
+        $apiNamespace = preg_replace('/\\\\Controller$/', '', $namespace, 1, $found);
+
+        if ($found !== 1) {
+            throw new \LogicException(\sprintf('The controller namespace %s does not end in Controller.', $namespace));
         }
 
-        $componentName  = $matches[1];
-        $component      = strtolower($componentName);
+        $component      = preg_replace('/^com_/', '', $component);
+
+        if ($component === '' || $routedName === '') {
+            throw new \LogicException('The routes to a controller have to name its component and the controller.');
+        }
+
         $controllerName = preg_replace('/Controller$/', '', $controller->getShortName());
-        $collection     = strtolower($controllerName);
+        $collection     = strtolower($routedName);
         $inflector      = InflectorFactory::create()->build();
         $resource       = $inflector->singularize($controllerName);
         $resourceClass  = $configuration->resourceClass
-            ?? \sprintf('Joomla\\Component\\%s\\Api\\Definition\\Resource\\%s', $componentName, $resource);
-        $queryClass = \sprintf('Joomla\\Component\\%s\\Api\\Definition\\ListQuery\\%s', $componentName, $controllerName);
+            ?? \sprintf('%s\\Definition\\Resource\\%s', $apiNamespace, $resource);
+        $queryClass = \sprintf('%s\\Definition\\ListQuery\\%s', $apiNamespace, $controllerName);
 
         if (!class_exists($resourceClass)) {
             throw new \LogicException(
@@ -202,8 +326,7 @@ final class OperationCompiler
             'resource'        => strtolower($resource),
             'resourceClass'   => $resourceClass,
             'queryClass'      => $queryClass,
-            'basePath'        => $configuration->basePath ?? \sprintf('v1/%s/%s', $component, $collection),
-            'controller'      => $configuration->controller ?? $collection,
+            'controller'      => $routedName,
             'operationPrefix' => \sprintf('%s.%s', $component, $collection),
         ];
     }
@@ -279,18 +402,6 @@ final class OperationCompiler
     }
 
     /**
-     * @return array<string, bool>
-     */
-    private function annotations(string $method): array
-    {
-        return [
-            'readOnlyHint'    => \in_array($method, ['GET', 'HEAD', 'OPTIONS'], true),
-            'destructiveHint' => $method === 'DELETE',
-            'idempotentHint'  => \in_array($method, ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'], true),
-        ];
-    }
-
-    /**
      * @param array<string, array<string, mixed>> $properties
      * @param list<string> $required
      *
@@ -312,16 +423,25 @@ final class OperationCompiler
     }
 
     /**
-     * @param array<string, mixed> $idSchema
-     * @param array<string, mixed> $bodySchema
+     * Puts the parameters of the path in front of the fields of a query or body, all of them required.
+     *
+     * @param array<string, array<string, mixed>> $pathSchemas
+     * @param array<string, mixed>                $schema       The schema of the query or body, if there is one.
      *
      * @return array<string, mixed>
      */
-    private function mergeInputSchemas(array $idSchema, array $bodySchema): array
+    private function addPathParameters(array $pathSchemas, array $schema = []): array
     {
-        $properties = ['id' => $idSchema] + ($bodySchema['properties'] ?? []);
+        if ($schema === []) {
+            return $this->objectSchema($pathSchemas, array_keys($pathSchemas));
+        }
 
-        return $this->objectSchema($properties, ['id']);
+        if ($pathSchemas === []) {
+            return $schema;
+        }
+
+        // A value in the path identifies the record, so the fields next to it are a partial change of it.
+        return $this->objectSchema($pathSchemas + ($schema['properties'] ?? []), array_keys($pathSchemas));
     }
 
     /**
