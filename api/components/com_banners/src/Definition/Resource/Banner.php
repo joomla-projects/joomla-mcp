@@ -91,7 +91,6 @@ final class Banner extends BaseResource
     public ?\DateTimeImmutable $checked_out_time = null;
 
     // The list selects a subset of the columns, so the following are reported for a single banner only.
-    // The description, the code and the params have no default in the database, so a new banner has to name them.
     #[Description('The Joomla content type of this item, always com_banners.banner.')]
     #[Guarded]
     #[Hidden([OperationType::LIST])]
@@ -110,17 +109,16 @@ final class Banner extends BaseResource
     #[Example('https://www.example.org')]
     public string $clickurl = '';
 
-    #[Description('An internal description of the banner. May be empty.')]
+    #[Description('An internal description of the banner.')]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
-    public string $description;
+    public string $description = '';
 
-    #[Description('The HTML shown for a banner of type 1. May be empty for a banner of type 0.')]
+    #[Description('The HTML shown for a banner of type 1.')]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
-    public string $custombannercode;
+    public string $custombannercode = '';
 
-    #[Description('The image of the banner: imageurl, width, height and alt. Name at least one of them.')]
+    // The column has no default in the database, and the API drops an empty object, so a new banner has to name one.
+    #[Description('The image of the banner: imageurl, width, height and alt. On create name at least one of them.')]
     #[Hidden([OperationType::LIST])]
     #[Required([OperationType::CREATE])]
     public object $params;
