@@ -12,7 +12,7 @@ namespace Joomla\Tests\Unit\Component\MCP\Administrator\Field;
 
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Document\HtmlDocument;
-use Joomla\CMS\Event\MCP\InitialiseMCPServerEvent;
+use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Field\ListField;
 use Joomla\CMS\Form\Form;
@@ -70,7 +70,7 @@ class McptoolsFieldTest extends UnitTestCase
         foreach (['purgeCache', 'thirdParty.read'] as $name) {
             $tool = $this->createStub(ToolInterface::class);
             $tool->method('getName')->willReturn($name);
-            $dispatcher->addListener('initialiseMCPServerEvent', static function (InitialiseMCPServerEvent $event) use ($tool): void {
+            $dispatcher->addListener('onMcpRegisterAbilities', static function (RegisterAbilitiesEvent $event) use ($tool): void {
                 $event->addAbility($tool);
             });
         }
@@ -119,10 +119,10 @@ class McptoolsFieldTest extends UnitTestCase
 
             public static function getSubscribedEvents(): array
             {
-                return ['initialiseMCPServerEvent' => 'initialise'];
+                return ['onMcpRegisterAbilities' => 'initialise'];
             }
 
-            public function initialise(InitialiseMCPServerEvent $event): void
+            public function initialise(RegisterAbilitiesEvent $event): void
             {
                 $event->addAbility($this->tool);
             }

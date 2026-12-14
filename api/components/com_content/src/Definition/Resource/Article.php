@@ -68,10 +68,14 @@ final class Article extends BaseResource
     #[Hidden([OperationType::CREATE, OperationType::UPDATE])]
     public string $text;
 
-    #[Description('Tag identifiers when writing. Reading returns the full tag objects.')]
+    // The webservices take a list of tag identifiers but answer with a map of identifier to title, which JSON encodes
+    // as an object. An article without tags reports an empty list instead, hence both shapes.
+    #[Description(
+        'The tags of the article. Write a list of tag identifiers. Reading returns an object that maps each tag '
+        . 'identifier to its title, or an empty list when the article has no tags.'
+    )]
     #[Items('integer', [OperationType::CREATE, OperationType::UPDATE])]
-    #[Items('object', [OperationType::READ, OperationType::LIST])]
-    public array $tags = [];
+    public array|object $tags = [];
 
     #[Description('The language code. Use * for all languages.')]
     #[Example('*')]

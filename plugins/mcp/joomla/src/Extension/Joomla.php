@@ -10,10 +10,14 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Extension;
 
-use Joomla\CMS\Event\MCP\InitialiseMCPServerEvent;
+use Joomla\CMS\Application\ApiApplication;
+use Joomla\CMS\Event\Application\BeforeApiRouteEvent;
+use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
+use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Plugin\PluginHelper;
+use Joomla\CMS\Router\ApiRouter;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
-use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Plugin\MCP\Joomla\Resource\ApplicationConfig;
 use Joomla\Plugin\MCP\Joomla\Resource\SysInfo;
@@ -31,11 +35,11 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            'initialiseMCPServerEvent' => 'registerAbilities',
+            'onMcpRegisterAbilities' => 'registerAbilities',
         ];
     }
 
-    public function registerAbilities(InitialiseMCPServerEvent $event): void
+    public function registerAbilities(RegisterAbilitiesEvent $event): void
     {
         $this->loadLanguage();
 
@@ -46,10 +50,44 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
         $provider = new WebserviceToolProvider(
             new OperationCompiler(),
             new WebserviceDispatcher(),
+            $this->getApplication(),
+            $this->getApiRouter(),
+            Log::createDelegatedLogger(),
         );
 
-        foreach ($provider->getTools(ArticlesController::class) as $tool) {
+        foreach ($provider->getTools() as $tool) {
             $event->addAbility($tool);
         }
+    }
+
+    /**
+     * Returns the router holding the routes of the web services plugins.
+     *
+     * The API application has asked the plugins for their routes before it dispatches. Anywhere else, such as the
+     * backend form that lists the tools a client may use, nobody has, so the plugins are asked here.
+     *
+     * @return ApiRouter
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getApiRouter(): ApiRouter
+    {
+        $application = $this->getApplication();
+
+        if ($application instanceof ApiApplication) {
+            return $application->getApiRouter();
+        }
+
+        $router = new ApiRouter($application);
+
+        $dispatcher = $application->getDispatcher();
+
+        PluginHelper::importPlugin('webservices', null, true, $dispatcher);
+        $dispatcher->dispatch(
+            'onBeforeApiRoute',
+            new BeforeApiRouteEvent('onBeforeApiRoute', ['router' => $router, 'subject' => $application]),
+        );
+
+        return $router;
     }
 }

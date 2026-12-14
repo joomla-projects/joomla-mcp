@@ -10,7 +10,7 @@
 
 namespace Joomla\Component\MCP\Administrator\Field;
 
-use Joomla\CMS\Event\MCP\InitialiseMCPServerEvent;
+use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Field\ListField;
 use Joomla\CMS\HTML\HTMLHelper;
@@ -50,8 +50,12 @@ class McptoolsField extends ListField
         $registry   = new AbilityRegistry();
 
         PluginHelper::importPlugin('mcp', null, true, $dispatcher);
-        $event = new InitialiseMCPServerEvent($registry);
+        $event = new RegisterAbilitiesEvent();
         $dispatcher->dispatch($event->getName(), $event);
+
+        foreach ($event->getAbilities() as $ability) {
+            $registry->addAbility($ability);
+        }
 
         $tools   = $registry->getTools();
         $options = parent::getOptions();

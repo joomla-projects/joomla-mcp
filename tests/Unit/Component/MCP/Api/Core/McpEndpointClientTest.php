@@ -13,6 +13,7 @@ namespace Joomla\Tests\Unit\Component\MCP\Api\Core;
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\MCP\Tool\ToolInterface;
+use Joomla\CMS\User\User;
 use Joomla\Component\MCP\Api\Auth\AuthServiceInterface;
 use Joomla\Component\MCP\Api\Auth\TokenInfo;
 use Joomla\Component\MCP\Api\Core\AbilityRegistry;
@@ -58,10 +59,26 @@ class McpEndpointClientTest extends UnitTestCase
             $tool = $this->createMock(ToolInterface::class);
             $tool->method('getName')->willReturn('content.articles.get');
             $tool->method('getSchema')->willReturn(['inputSchema' => ['type' => 'object']]);
+            $tool->method('isAuthorised')->willReturn(true);
             $tool->expects($this->never())->method('execute');
             $registry = new AbilityRegistry();
             $registry->addAbility($tool);
-            $endpoint = new McpEndpoint($registry, $auth, ['tmp_dir' => $temporaryDirectory]);
+            $user        = $this->createStub(User::class);
+            $user->id    = 42;
+            $user->block = 0;
+
+            // The endpoint loads the token's user from the database; the test hands it one instead.
+            $endpoint = new class ($registry, $auth, ['tmp_dir' => $temporaryDirectory], $user) extends McpEndpoint {
+                public function __construct(AbilityRegistry $registry, AuthServiceInterface $auth, array $config, private User $tokenUser)
+                {
+                    parent::__construct($registry, $auth, $config);
+                }
+
+                protected function loadUser(int $id): User
+                {
+                    return $this->tokenUser;
+                }
+            };
 
             $initialize = $this->request($endpoint, 'reader', [
                 'jsonrpc' => '2.0',

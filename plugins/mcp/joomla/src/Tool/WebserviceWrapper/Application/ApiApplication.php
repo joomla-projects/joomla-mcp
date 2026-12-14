@@ -44,14 +44,8 @@ final class ApiApplication extends CMSApplication
         $this->loadIdentity($parent->getIdentity());
         $this->loadLanguage($parent->getLanguage());
 
-        if (method_exists($this, 'setDispatcher') && method_exists($parent, 'getDispatcher')) {
-            $this->setDispatcher($parent->getDispatcher());
-        }
-
-        if (method_exists($this, 'setSession') && method_exists($parent, 'getSession')) {
-            $this->setSession($parent->getSession());
-        }
-
+        $this->setDispatcher($parent->getDispatcher());
+        $this->setSession($parent->getSession());
     }
 
     /**

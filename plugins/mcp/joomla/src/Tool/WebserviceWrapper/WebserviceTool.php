@@ -11,6 +11,7 @@ namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper;
 
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
+use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationArgumentMapper;
@@ -57,6 +58,41 @@ final class WebserviceTool implements ToolInterface
         }
 
         return $schema;
+    }
+
+    /**
+     * Applies the rules of the backend: every use of a component needs access to it, and writing needs the action
+     * on the component as well. The controller still decides about the single record when the tool runs.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function isAuthorised(User $user): bool
+    {
+        // A controller that serves several components is offered when the user may use it for at least one of them.
+        $components = $this->operation->acl['contextComponents'] ?? [$this->operation->acl['component'] ?? null];
+
+        foreach ($components as $component) {
+            if ($component !== null && $this->isAuthorisedFor($user, $component)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isAuthorisedFor(User $user, string $component): bool
+    {
+        if (!$user->authorise('core.manage', $component)) {
+            return false;
+        }
+
+        return match ($action = $this->operation->acl['action'] ?? null) {
+            null          => true,
+            'core.create' => $user->authorise($action, $component)
+                || $user->getAuthorisedCategories($component, $action) !== [],
+            'core.edit' => $user->authorise($action, $component) || $user->authorise('core.edit.own', $component),
+            default     => $user->authorise($action, $component),
+        };
     }
 
     public function execute(array $params): ToolResult
@@ -114,8 +150,15 @@ final class WebserviceTool implements ToolInterface
     {
         return [
             'type'       => 'object',
-            'properties' => ['items' => $schema],
-            'required'   => ['items'],
+            'properties' => [
+                'items' => $schema,
+                'meta'  => [
+                    'type'                 => 'object',
+                    'description'          => 'Paging information of the list, such as total-pages.',
+                    'additionalProperties' => true,
+                ],
+            ],
+            'required' => ['items'],
         ];
     }
 
@@ -132,7 +175,11 @@ final class WebserviceTool implements ToolInterface
             return null;
         }
 
-        return $this->isCollection() ? ['items' => $result->body] : $result->body;
+        if (!$this->isCollection()) {
+            return $result->body;
+        }
+
+        return ['items' => $result->body] + ($result->meta !== null ? ['meta' => $result->meta] : []);
     }
 
     private function formatBody(mixed $body, int $statusCode): string
