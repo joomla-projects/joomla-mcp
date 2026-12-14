@@ -129,12 +129,17 @@ class McpEndpoint
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }
 
-            $this->logger->info("MCP: Token validation successful for user: " . $clientConnection->userid);
-            $user = new User($clientConnection->userid);
+            $this->logger->info(\sprintf(
+                'MCP: Authenticated as client %d (%s), acting as user %d',
+                $clientConnection->id,
+                $clientConnection->name,
+                $clientConnection->userId,
+            ));
+            $user = new User($clientConnection->userId);
 
             // A token outlives changes to its user, so a deleted or blocked user must not get in with it.
             if (!$user->id || $user->block) {
-                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $clientConnection->userid);
+                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $clientConnection->userId);
 
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }

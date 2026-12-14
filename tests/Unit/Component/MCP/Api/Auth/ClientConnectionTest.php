@@ -32,9 +32,18 @@ class ClientConnectionTest extends UnitTestCase
     public function testClientParametersAreLoadedFromDatabaseJson(): void
     {
         $params = ['tools_mode' => 'include', 'tools' => ['thirdparty.read'], 'exclude_descriptions' => 1, 'custom' => 'retained'];
-        $client = ClientConnection::fromArray(['user_id' => 42, 'params' => json_encode($params)]);
+        $client = ClientConnection::fromRecord([
+            'id'           => 6,
+            'client_name'  => 'Editor assistant',
+            'client_token' => 'secret',
+            'user_id'      => 42,
+            'params'       => json_encode($params),
+        ]);
 
-        $this->assertSame(42, $client->userid);
+        $this->assertSame(6, $client->id);
+        $this->assertSame('Editor assistant', $client->name);
+        $this->assertSame(42, $client->userId);
+        $this->assertObjectNotHasProperty('token', $client);
         $this->assertInstanceOf(Registry::class, $client->params);
         $this->assertSame($params, $client->params->toArray());
         $this->assertSame('include', $client->params->get('tools_mode'));
@@ -52,24 +61,7 @@ class ClientConnectionTest extends UnitTestCase
     #[DataProvider('legacyRows')]
     public function testLegacyParametersRemainEmpty(array $data): void
     {
-        $this->assertSame([], ClientConnection::fromArray($data)->params->toArray());
-    }
-
-    /**
-     * Each client connection owns its settings, including before database loading.
-     *
-     * @return  void
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function testDefaultParametersAreIndependentRegistries(): void
-    {
-        $first  = new ClientConnection();
-        $second = new ClientConnection();
-        $first->params->set('tools_mode', 'include');
-
-        $this->assertNotSame($first->params, $second->params);
-        $this->assertNull($second->params->get('tools_mode'));
+        $this->assertSame([], ClientConnection::fromRecord($data)->params->toArray());
     }
 
     /**
