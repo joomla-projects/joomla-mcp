@@ -10,13 +10,7 @@
 
 namespace Joomla\Component\MCP\Administrator\Field;
 
-use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
-use Joomla\CMS\Factory;
-use Joomla\CMS\Form\Field\ListField;
-use Joomla\CMS\HTML\HTMLHelper;
-use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\Component\MCP\Api\Core\AbilityRegistry;
-use Joomla\Event\DispatcherInterface;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -27,7 +21,7 @@ use Joomla\Event\DispatcherInterface;
  *
  * @since  __DEPLOY_VERSION__
  */
-class McptoolsField extends ListField
+class McptoolsField extends McpAbilitiesField
 {
     /**
      * The form field type.
@@ -38,33 +32,18 @@ class McptoolsField extends ListField
     protected $type = 'Mcptools';
 
     /**
-     * Get the registered tools as list options.
+     * Get the abilities this field lists.
      *
-     * @return  array
+     * @param   AbilityRegistry  $registry  The registered abilities
+     *
+     * @return  array<string, string>  The label of each ability, by the key a client selects it with
      *
      * @since  __DEPLOY_VERSION__
      */
-    protected function getOptions()
+    protected function getAbilities(AbilityRegistry $registry): array
     {
-        $dispatcher = Factory::getContainer()->get(DispatcherInterface::class);
-        $registry   = new AbilityRegistry();
+        $names = array_keys($registry->getTools());
 
-        PluginHelper::importPlugin('mcp', null, true, $dispatcher);
-        $event = new RegisterAbilitiesEvent();
-        $dispatcher->dispatch($event->getName(), $event);
-
-        foreach ($event->getAbilities() as $ability) {
-            $registry->addAbility($ability);
-        }
-
-        $tools   = $registry->getTools();
-        $options = parent::getOptions();
-        ksort($tools);
-
-        foreach ($tools as $name => $tool) {
-            $options[] = HTMLHelper::_('select.option', $name, $name);
-        }
-
-        return $options;
+        return array_combine($names, $names);
     }
 }

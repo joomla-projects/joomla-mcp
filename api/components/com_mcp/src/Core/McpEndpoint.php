@@ -244,7 +244,7 @@ class McpEndpoint
             $toolName  = $params->name;
             $arguments = $params->arguments;
 
-            if (!$this->allowsTool($toolName, $clientParams)) {
+            if (!$this->allows('tools', $toolName, $clientParams)) {
                 throw McpServerException::unknownTool($toolName);
             }
 
@@ -258,40 +258,72 @@ class McpEndpoint
         });
 
         // Register resources/list handler
-        $server->registerHandler('resources/list', function () use ($abilityRegistry) {
-            return $this->toListResourcesResult($abilityRegistry->getResources());
+        $server->registerHandler('resources/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListResourcesResult(array_filter(
+                $abilityRegistry->getResources(),
+                fn ($resource) => $this->allows('resources', $resource->getUri(), $clientParams),
+            ));
         });
 
         // Register resources/read handler
-        $server->registerHandler('resources/read', function ($params) use ($server, $abilityRegistry) {
+        $server->registerHandler('resources/read', function ($params) use ($server, $abilityRegistry, $clientParams) {
+            $unknown = static function () use ($server, $params): McpServerException {
+                $modern = $server->getSession()?->clientSupportsFeature('resource_not_found_invalid_params') ?? false;
+
+                return McpServerException::unknownResource($params->uri, $modern);
+            };
+
             try {
-                return $this->toReadResourceResult($abilityRegistry->getResource($params->uri)->read());
+                $resource = $abilityRegistry->getResource($params->uri);
             } catch (AbilityNotFoundException) {
                 // Not a fixed resource; a template may cover the URI.
+                $resource = null;
+            }
+
+            if ($resource !== null) {
+                if (!$this->allows('resources', $resource->getUri(), $clientParams)) {
+                    throw $unknown();
+                }
+
+                return $this->toReadResourceResult($resource->read());
             }
 
             try {
                 [$template, $variables] = $abilityRegistry->matchResourceTemplate($params->uri);
             } catch (AbilityNotFoundException) {
-                $modern = $server->getSession()?->clientSupportsFeature('resource_not_found_invalid_params') ?? false;
-                throw McpServerException::unknownResource($params->uri, $modern);
+                throw $unknown();
+            }
+
+            // A template is selected by its URI template, whatever URI it is read with.
+            if (!$this->allows('resources', $template->getUriTemplate(), $clientParams)) {
+                throw $unknown();
             }
 
             return $this->toReadResourceResult($template->read($params->uri, $variables));
         });
 
         // Register resources/templates/list handler
-        $server->registerHandler('resources/templates/list', function () use ($abilityRegistry) {
-            return $this->toListResourceTemplatesResult($abilityRegistry->getResourceTemplates());
+        $server->registerHandler('resources/templates/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListResourceTemplatesResult(array_filter(
+                $abilityRegistry->getResourceTemplates(),
+                fn ($template) => $this->allows('resources', $template->getUriTemplate(), $clientParams),
+            ));
         });
 
         // Register prompts/list handler
-        $server->registerHandler('prompts/list', function () use ($abilityRegistry) {
-            return $this->toListPromptsResult($abilityRegistry->getPrompts());
+        $server->registerHandler('prompts/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListPromptsResult(array_filter(
+                $abilityRegistry->getPrompts(),
+                fn ($prompt) => $this->allows('prompts', $prompt->getName(), $clientParams),
+            ));
         });
 
         // Register prompts/get handler
-        $server->registerHandler('prompts/get', function ($params) use ($abilityRegistry) {
+        $server->registerHandler('prompts/get', function ($params) use ($abilityRegistry, $clientParams) {
+            if (!$this->allows('prompts', $params->name, $clientParams)) {
+                throw McpServerException::unknownPrompt($params->name);
+            }
+
             try {
                 $prompt = $abilityRegistry->getPrompt($params->name);
             } catch (AbilityNotFoundException) {
@@ -304,7 +336,6 @@ class McpEndpoint
             return $this->toGetPromptResult($prompt->get($arguments));
         });
     }
-
 
     /**
      * Convert a tool result to the SDK wire format
@@ -408,7 +439,7 @@ class McpEndpoint
         $definitions = [];
 
         foreach ($tools as $tool) {
-            if (!$this->allowsTool($tool->getName(), $clientParams)) {
+            if (!$this->allows('tools', $tool->getName(), $clientParams)) {
                 continue;
             }
 
@@ -429,34 +460,36 @@ class McpEndpoint
     }
 
     /**
-     * Check whether a client may discover or execute a tool.
+     * Check whether a client may discover or use an ability.
      *
-     * @param string   $name         The registered tool name
+     * @param string   $kind         The kind of ability: tools, resources or prompts
+     * @param string   $key          What the ability is selected by: the name of a tool or prompt, the URI of a
+     *                               resource or the URI template of a resource template
      * @param Registry $clientParams Client parameters
      *
      * @return  boolean
      *
      * @since   __DEPLOY_VERSION__
      */
-    private function allowsTool(string $name, Registry $clientParams): bool
+    private function allows(string $kind, string $key, Registry $clientParams): bool
     {
         // Clients without saved settings retain their existing access.
-        $mode  = $clientParams->get('tools_mode', 'exclude');
-        $tools = $clientParams->get('tools', []);
+        $mode     = $clientParams->get($kind . '_mode', 'exclude');
+        $selected = $clientParams->get($kind, []);
 
-        if (!\in_array($mode, ['include', 'exclude'], true) || !\is_array($tools) || !array_is_list($tools)) {
+        if (!\in_array($mode, ['include', 'exclude'], true) || !\is_array($selected) || !array_is_list($selected)) {
             return false;
         }
 
-        foreach ($tools as $tool) {
-            if (!\is_string($tool) || $tool === '') {
+        foreach ($selected as $entry) {
+            if (!\is_string($entry) || $entry === '') {
                 return false;
             }
         }
 
-        $selected = \in_array($name, $tools, true);
+        $isSelected = \in_array($key, $selected, true);
 
-        return $mode === 'include' ? $selected : !$selected;
+        return $mode === 'include' ? $isSelected : !$isSelected;
     }
 
     /**
