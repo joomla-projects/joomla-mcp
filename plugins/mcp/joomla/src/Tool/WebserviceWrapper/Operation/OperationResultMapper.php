@@ -51,7 +51,7 @@ final class OperationResultMapper
         $body = array_is_list($data) ? array_map($row, $data) : $row($data);
         $meta = \is_array($result->body['meta'] ?? null) && $result->body['meta'] !== [] ? $result->body['meta'] : null;
 
-        return new OperationResult($result->statusCode, $body, $result->mediaType, $meta);
+        return new OperationResult($result->statusCode, $body, $meta);
     }
 
     /**
