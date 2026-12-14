@@ -10,6 +10,7 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Api\Core;
 
+use Joomla\CMS\MCP\Resource\ResourceTemplateInterface;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
 use Joomla\CMS\User\User;
@@ -168,5 +169,78 @@ class AbilityRegistryTest extends UnitTestCase
         $this->expectException(AbilityNotFoundException::class);
 
         $registry->forUser($this->createMock(User::class))->getTool('denied');
+    }
+
+    /**
+     * Build a resource template mock for the given URI template.
+     *
+     * @param string $name         The template name
+     * @param string $uriTemplate  The URI template
+     *
+     * @return ResourceTemplateInterface
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createTemplate(string $name, string $uriTemplate): ResourceTemplateInterface
+    {
+        $template = $this->createMock(ResourceTemplateInterface::class);
+        $template->method('getName')->willReturn($name);
+        $template->method('getUriTemplate')->willReturn($uriTemplate);
+
+        return $template;
+    }
+
+    /**
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testAUriIsMatchedToItsTemplate(): void
+    {
+        $registry = new AbilityRegistry();
+        $articles = $this->createTemplate('article', 'joomla://content/article/{id}');
+        $files    = $this->createTemplate('file', 'joomla://media/{+path}');
+        $registry->addAbility($articles);
+        $registry->addAbility($files);
+
+        $this->assertSame([$articles, ['id' => '42']], $registry->matchResourceTemplate('joomla://content/article/42'));
+        $this->assertSame(
+            [$files, ['path' => 'images/a b.png']],
+            $registry->matchResourceTemplate('joomla://media/images/a%20b.png')
+        );
+    }
+
+    /**
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testAUriNoTemplateCoversIsNotFound(): void
+    {
+        $registry = new AbilityRegistry();
+        $registry->addAbility($this->createTemplate('article', 'joomla://content/article/{id}'));
+
+        $this->expectException(AbilityNotFoundException::class);
+
+        // {id} stands for a single path segment.
+        $registry->matchResourceTemplate('joomla://content/article/42/history');
+    }
+
+    /**
+     * A template the read path cannot match must not be advertised.
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testATemplateWithUnsupportedSyntaxIsIgnored(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning');
+
+        $registry = new AbilityRegistry($logger);
+        $registry->addAbility($this->createTemplate('search', 'joomla://content/articles{?search}'));
+
+        $this->assertSame([], $registry->getResourceTemplates());
     }
 }
