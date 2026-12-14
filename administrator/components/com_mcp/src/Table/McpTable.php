@@ -152,6 +152,11 @@ class McpTable extends Table implements VersionableTableInterface
      */
     public function bind($src, $ignore = [])
     {
+        // Table::bind() takes an object as well as an array.
+        if (\is_object($src)) {
+            $src = get_object_vars($src);
+        }
+
         // Token regeneration does not submit settings; keep the loaded client configuration.
         $src['params'] ??= $this->params;
 

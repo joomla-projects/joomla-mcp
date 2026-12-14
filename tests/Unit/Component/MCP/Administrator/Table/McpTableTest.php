@@ -24,6 +24,23 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class McpTableTest extends UnitTestCase
 {
     /**
+     * Table::bind() accepts an object as well as an array.
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testAnObjectCanBeBound(): void
+    {
+        $table  = $this->createTable();
+        $params = ['tools_mode' => 'include', 'tools' => ['purgeCache']];
+
+        $this->assertTrue($table->bind((object) ['id' => 12, 'params' => $params]));
+        $this->assertSame(12, (int) $table->id);
+        $this->assertSame($params, (new Registry($table->params))->toArray());
+    }
+
+    /**
      * Both supported selection modes survive normal table serialization.
      *
      * @param   string  $mode  The selection mode.
