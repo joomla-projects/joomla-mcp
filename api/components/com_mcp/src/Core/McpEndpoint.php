@@ -350,31 +350,19 @@ class McpEndpoint
      */
     private function toListPromptsResult(array $prompts): ListPromptsResult
     {
-        $definitions = [];
-
-        foreach ($prompts as $prompt) {
-            $definition = [
+        $definitions = array_map(
+            static fn ($prompt) => [
                 'name'        => $prompt->getName(),
                 'title'       => $prompt->getTitle(),
                 'description' => $prompt->getDescription(),
                 'arguments'   => $prompt->getArguments(),
-            ];
+            ],
+            $prompts
+        );
 
-            // Validate each entry through the SDK so one invalid prompt cannot fail the whole list.
-            try {
-                Prompt::fromArray($definition)->validate();
-            } catch (\InvalidArgumentException $e) {
-                $this->logger->warning(
-                    \sprintf('MCP: Skipping invalid prompt (name="%s"): %s', $prompt->getName(), $e->getMessage())
-                );
-
-                continue;
-            }
-
-            $definitions[] = $definition;
-        }
-
-        return ListPromptsResult::fromResponseData(['prompts' => $definitions]);
+        return ListPromptsResult::fromResponseData(
+            ['prompts' => $this->validDefinitions(Prompt::class, $definitions)]
+        );
     }
 
     /**
