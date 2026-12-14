@@ -2,6 +2,11 @@
 
 namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Internal;
 
+use Joomla\CMS\Access\Exception\NotAllowed;
+use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\MVC\Controller\Exception\CheckinCheckout;
+use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
+use Joomla\CMS\MVC\Controller\Exception\Save;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
@@ -99,5 +104,58 @@ final class ComponentApiDispatcherTest extends TestCase
         $route     = $method->invoke(new WebserviceDispatcher(), $operation, new OperationInput([], [], []), 'com_categories');
 
         self::assertSame('com_contact', $route->get('vars.extension'));
+    }
+
+    /**
+     * @return array{0: int, 1: string} The status and the reason a failed call is reported with.
+     */
+    private function failureFor(\Throwable $exception, bool $debug = false): array
+    {
+        $application = $this->createStub(CMSApplication::class);
+        $application->method('get')->willReturnCallback(static fn ($key, $default = null) => $key === 'debug' ? $debug : $default);
+
+        $method = new \ReflectionMethod(WebserviceDispatcher::class, 'createExceptionResult');
+        $result = $method->invoke(new WebserviceDispatcher(), $exception, $application);
+
+        self::assertSame((string) $result->statusCode, $result->body['errors'][0]['status']);
+
+        return [$result->statusCode, $result->body['errors'][0]['detail']];
+    }
+
+    public function testARecordThatCannotBeSavedIsTheCallersFaultAndSaysWhy(): void
+    {
+        // The web services answer 400 here even though the exception carries no code.
+        self::assertSame(
+            [400, 'Save failed with the following error: Field required: Category'],
+            $this->failureFor(new Save('Save failed with the following error: Field required: Category')),
+        );
+    }
+
+    public function testFailuresTheWebServicesKnowKeepTheirStatusAndReason(): void
+    {
+        self::assertSame([403, 'Delete not permitted'], $this->failureFor(new NotAllowed('Delete not permitted', 403)));
+        self::assertSame([404, 'Item does not exist'], $this->failureFor(new ResourceNotFound('Item does not exist', 404)));
+        self::assertSame([400, 'Check-in failed'], $this->failureFor(new CheckinCheckout('Check-in failed')));
+    }
+
+    public function testAnUnknownExceptionKeepsItsClientErrorCode(): void
+    {
+        self::assertSame([409, 'Alias already in use'], $this->failureFor(new \RuntimeException('Alias already in use', 409)));
+    }
+
+    public function testAFailureOfTheServerIsReportedWithoutDetails(): void
+    {
+        $generic = 'The internal Joomla API request failed.';
+
+        self::assertSame([500, $generic], $this->failureFor(new \RuntimeException('SQLSTATE[42S22]: Unknown column')));
+        self::assertSame([500, $generic], $this->failureFor(new \RuntimeException('Upstream failed', 500)));
+        self::assertSame([500, $generic], $this->failureFor(new \TypeError('Argument #1 must be of type int')));
+        // A code that is no HTTP status says nothing about whose fault it was.
+        self::assertSame([500, $generic], $this->failureFor(new \RuntimeException('Duplicate entry', 1062)));
+    }
+
+    public function testDebugModeShowsTheReasonOfAServerFailure(): void
+    {
+        self::assertSame([500, 'Unknown column'], $this->failureFor(new \RuntimeException('Unknown column'), true));
     }
 }

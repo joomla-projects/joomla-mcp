@@ -10,10 +10,17 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher;
 
-use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\Error\JsonApi\AuthenticationFailedExceptionHandler;
+use Joomla\CMS\Error\JsonApi\CheckinCheckoutExceptionHandler;
+use Joomla\CMS\Error\JsonApi\InvalidParameterExceptionHandler;
+use Joomla\CMS\Error\JsonApi\InvalidRouteExceptionHandler;
+use Joomla\CMS\Error\JsonApi\NotAcceptableExceptionHandler;
+use Joomla\CMS\Error\JsonApi\NotAllowedExceptionHandler;
+use Joomla\CMS\Error\JsonApi\ResourceNotFoundExceptionHandler;
+use Joomla\CMS\Error\JsonApi\SaveExceptionHandler;
+use Joomla\CMS\Error\JsonApi\SendEmailExceptionHandler;
 use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Application\ApiApplication;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Application\ApplicationClosed;
@@ -21,7 +28,8 @@ use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Input\WebserviceInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Registry\Registry;
-use Tobscure\JsonApi\Exception\InvalidParameterException;
+use Tobscure\JsonApi\ErrorHandler;
+use Tobscure\JsonApi\Exception\Handler\FallbackExceptionHandler;
 
 /**
  * Dispatches a compiled operation directly to its existing Joomla component controller and task.
@@ -77,7 +85,7 @@ class WebserviceDispatcher
         }
 
         if ($exception !== null) {
-            return $this->exceptionResponse($exception, $parent);
+            return $this->createExceptionResult($exception, $parent);
         }
 
         $statusCode = $this->statusCode($application, $operation->successStatus);
@@ -134,14 +142,20 @@ class WebserviceDispatcher
      * Factory offers no setter, and models and helpers reach the application through it rather than through the
      * controller, so the static properties are swapped for the duration of the dispatch.
      *
+     * The document property is deprecated, but form fields and HTML helpers of the core still read the document
+     * from Factory. Until they stop, it has to be the one of the internal application, or they write into the
+     * document of the outer MCP request.
+     *
      * @return array{application: mixed, document: mixed}
      */
     private function replaceFactoryState(ApiApplication $application): array
     {
+        // @phpstan-ignore staticProperty.deprecated
         $state = ['application' => Factory::$application, 'document' => Factory::$document];
 
         Factory::$application = $application;
-        Factory::$document    = $application->getDocument();
+        // @phpstan-ignore staticProperty.deprecated
+        Factory::$document = $application->getDocument();
 
         return $state;
     }
@@ -152,7 +166,8 @@ class WebserviceDispatcher
     private function restoreFactoryState(array $state): void
     {
         Factory::$application = $state['application'];
-        Factory::$document    = $state['document'];
+        // @phpstan-ignore staticProperty.deprecated
+        Factory::$document = $state['document'];
     }
 
     private function cleanOutputBuffer(int $startingLevel): string
@@ -205,9 +220,18 @@ class WebserviceDispatcher
         }
     }
 
-    private function exceptionResponse(\Throwable $exception, CMSApplication $parent): OperationResult
+    /**
+     * Reports an exception with the status a REST request would get, and with its reason.
+     *
+     * A caller can only correct a call when it is told what was wrong with it, so the message of the exception is
+     * passed on for every failure the caller caused. A failure of the server stays without details, unless the site
+     * is in debug mode.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createExceptionResult(\Throwable $exception, CMSApplication $parent): OperationResult
     {
-        $status = $this->exceptionStatus($exception);
+        $status = $this->getExceptionStatus($exception, (bool) $parent->get('debug'));
         $detail = $status >= 500 && !(bool) $parent->get('debug')
             ? 'The internal Joomla API request failed.'
             : $exception->getMessage();
@@ -218,7 +242,7 @@ class WebserviceDispatcher
                 'errors' => [
                     [
                         'status' => (string) $status,
-                        'title'  => $this->statusTitle($status),
+                        'title'  => $this->getStatusTitle($status),
                         'detail' => $detail,
                     ],
                 ],
@@ -226,26 +250,51 @@ class WebserviceDispatcher
         );
     }
 
-    private function exceptionStatus(\Throwable $exception): int
+    /**
+     * Finds the status the web services answer an exception with.
+     *
+     * The handlers are the ones of the JSON:API error renderer: a record that cannot be saved is a 400 even when the
+     * exception carries no code. An exception they do not know keeps its own code when that is a client error.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getExceptionStatus(\Throwable $exception, bool $debug): int
     {
+        $status = 500;
+
+        if ($exception instanceof \Exception) {
+            $handler = new ErrorHandler();
+            $handler->registerHandler(new InvalidRouteExceptionHandler());
+            $handler->registerHandler(new AuthenticationFailedExceptionHandler());
+            $handler->registerHandler(new NotAcceptableExceptionHandler());
+            $handler->registerHandler(new NotAllowedExceptionHandler());
+            $handler->registerHandler(new InvalidParameterExceptionHandler());
+            $handler->registerHandler(new ResourceNotFoundExceptionHandler());
+            $handler->registerHandler(new SaveExceptionHandler());
+            $handler->registerHandler(new CheckinCheckoutExceptionHandler());
+            $handler->registerHandler(new SendEmailExceptionHandler());
+            $handler->registerHandler(new FallbackExceptionHandler($debug));
+
+            $status = (int) $handler->handle($exception)->getStatus();
+        }
+
         $code = (int) $exception->getCode();
 
-        return match (true) {
-            $exception instanceof NotAllowed                => 403,
-            $exception instanceof ResourceNotFound          => 404,
-            $exception instanceof InvalidParameterException => 400,
-            $code >= 400 && $code <= 599                    => $code,
-            default                                         => 500,
-        };
+        if ($status >= 500 && $code >= 400 && $code <= 499) {
+            return $code;
+        }
+
+        return $status >= 400 && $status <= 599 ? $status : 500;
     }
 
-    private function statusTitle(int $status): string
+    private function getStatusTitle(int $status): string
     {
         return match ($status) {
             400     => 'Bad Request',
             401     => 'Unauthorised',
             403     => 'Forbidden',
             404     => 'Not Found',
+            406     => 'Not Acceptable',
             409     => 'Conflict',
             422     => 'Unprocessable Content',
             default => $status >= 500 ? 'Internal Server Error' : 'API Error',
