@@ -122,7 +122,7 @@ final class WebserviceTool implements ToolInterface
                     'additionalProperties' => true,
                 ],
             ],
-            'required'   => ['items'],
+            'required' => ['items'],
         ];
     }
 
