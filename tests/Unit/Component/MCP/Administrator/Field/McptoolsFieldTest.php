@@ -18,6 +18,9 @@ use Joomla\CMS\Form\Field\ListField;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\HTML\Registry;
 use Joomla\CMS\Language\Language;
+use Joomla\CMS\MCP\Prompt\PromptInterface;
+use Joomla\CMS\MCP\Resource\ResourceInterface;
+use Joomla\CMS\MCP\Resource\ResourceTemplateInterface;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
@@ -174,6 +177,8 @@ class McptoolsFieldTest extends UnitTestCase
             'tools_mode'           => 'exclude',
             'tools'                => ['purgeCache', 'thirdParty.read'],
             'exclude_descriptions' => '1',
+            'resources_mode'       => 'exclude',
+            'prompts_mode'         => 'exclude',
         ]], 'params');
 
         $this->assertSame(['purgeCache', 'thirdParty.read'], $filtered['params']['tools']);
@@ -193,7 +198,12 @@ class McptoolsFieldTest extends UnitTestCase
     public function testFormAcceptsClearedSelectionAndRejectsUnknownModes(): void
     {
         $form     = $this->createForm();
-        $filtered = $form->filter(['params' => ['tools_mode' => 'include', 'exclude_descriptions' => '0']], 'params');
+        $filtered = $form->filter(['params' => [
+            'tools_mode'           => 'include',
+            'exclude_descriptions' => '0',
+            'resources_mode'       => 'include',
+            'prompts_mode'         => 'include',
+        ]], 'params');
 
         $this->assertArrayNotHasKey('tools', $filtered['params']);
         $this->assertTrue($form->validate($filtered, 'params'));
@@ -201,6 +211,47 @@ class McptoolsFieldTest extends UnitTestCase
         $this->assertFalse($form->validate($filtered, 'params'));
         $filtered['params']['tools_mode'] = '';
         $this->assertFalse($form->validate($filtered, 'params'));
+    }
+
+    /**
+     * Resources and templates share one list, prompts have their own, and neither is read for it.
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testResourcesAndPromptsAreOfferedForSelection(): void
+    {
+        $resource = $this->createMock(ResourceInterface::class);
+        $resource->method('getUri')->willReturn('joomla://sysinfo');
+        $resource->expects($this->never())->method('read');
+
+        $template = $this->createMock(ResourceTemplateInterface::class);
+        $template->method('getName')->willReturn('article');
+        $template->method('getUriTemplate')->willReturn('joomla://articles/{id}');
+        $template->expects($this->never())->method('read');
+
+        $prompt = $this->createMock(PromptInterface::class);
+        $prompt->method('getName')->willReturn('summarise');
+        $prompt->expects($this->never())->method('get');
+
+        Factory::$container->get(DispatcherInterface::class)->addListener(
+            'onMcpRegisterAbilities',
+            static function (RegisterAbilitiesEvent $event) use ($resource, $template, $prompt): void {
+                $event->addAbility($resource);
+                $event->addAbility($template);
+                $event->addAbility($prompt);
+            },
+        );
+
+        $form = $this->createForm();
+
+        $this->assertSame(
+            ['joomla://articles/{id}', 'joomla://sysinfo'],
+            array_column($form->getField('resources', 'params')->options, 'value'),
+        );
+        $this->assertSame(['summarise'], array_column($form->getField('prompts', 'params')->options, 'value'));
+        $this->assertSame(['purgeCache', 'thirdParty.read'], array_column($form->getField('tools', 'params')->options, 'value'));
     }
 
     /**

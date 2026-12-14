@@ -127,9 +127,11 @@ class McpModel extends AdminModel
             return false;
         }
 
-        // Existing clients without tool settings retain access to all registered tools.
-        if ($form->getValue('id') && $form->getValue('tools_mode', 'params') === null) {
-            $form->setValue('tools_mode', 'params', 'exclude');
+        // Existing clients without a saved selection retain access to all registered abilities of that kind.
+        foreach (['tools_mode', 'resources_mode', 'prompts_mode'] as $mode) {
+            if ($form->getValue('id') && $form->getValue($mode, 'params') === null) {
+                $form->setValue($mode, 'params', 'exclude');
+            }
         }
 
         return $form;

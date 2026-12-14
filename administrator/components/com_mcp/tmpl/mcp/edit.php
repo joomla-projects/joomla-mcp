@@ -51,6 +51,20 @@ HTMLHelper::_('behavior.keepalive');
         </fieldset>
         <?php echo HTMLHelper::_('uitab.endTab'); ?>
 
+        <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'resources', Text::_('COM_MCP_FIELDSET_RESOURCES')); ?>
+        <fieldset id="fieldset-resources" class="options-form">
+            <legend><?php echo Text::_('COM_MCP_FIELDSET_RESOURCES'); ?></legend>
+            <?php echo $this->form->renderFieldset('resources'); ?>
+        </fieldset>
+        <?php echo HTMLHelper::_('uitab.endTab'); ?>
+
+        <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'prompts', Text::_('COM_MCP_FIELDSET_PROMPTS')); ?>
+        <fieldset id="fieldset-prompts" class="options-form">
+            <legend><?php echo Text::_('COM_MCP_FIELDSET_PROMPTS'); ?></legend>
+            <?php echo $this->form->renderFieldset('prompts'); ?>
+        </fieldset>
+        <?php echo HTMLHelper::_('uitab.endTab'); ?>
+
         <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'publishing', Text::_('JGLOBAL_FIELDSET_PUBLISHING')); ?>
         <div class="row">
             <div class="col-md-12">

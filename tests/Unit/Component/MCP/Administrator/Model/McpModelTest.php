@@ -49,6 +49,29 @@ class McpModelTest extends UnitTestCase
     }
 
     /**
+     * A client saved before resources and prompts could be selected keeps all of them.
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testEachKindOfAbilityKeepsItsOwnMode(): void
+    {
+        $form = new Form('com_mcp.mcp', ['control' => 'jform']);
+        $form->setDatabase($this->createStub(DatabaseInterface::class));
+        $form->setCurrentUser(new User());
+        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/mcp.xml');
+        $form->bind(['id' => 12, 'params' => ['tools_mode' => 'include', 'tools' => [], 'prompts_mode' => 'include']]);
+        $model = $this->getMockBuilder(McpModel::class)->disableOriginalConstructor()->onlyMethods(['loadForm'])->getMock();
+        $model->expects($this->once())->method('loadForm')->willReturn($form);
+
+        $form = $model->getForm();
+
+        $this->assertSame('include', $form->getField('tools_mode', 'params')->value);
+        $this->assertSame('exclude', $form->getField('resources_mode', 'params')->value);
+        $this->assertSame('include', $form->getField('prompts_mode', 'params')->value);
+    }
+    /**
      * Cover new clients, legacy clients, and explicit saved modes.
      *
      * @return  array
