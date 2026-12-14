@@ -10,7 +10,7 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Extension;
 
-use Joomla\CMS\Event\MCP\InitialiseMCPServerEvent;
+use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
@@ -31,11 +31,11 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            'initialiseMCPServerEvent' => 'registerAbilities',
+            'onMcpRegisterAbilities' => 'registerAbilities',
         ];
     }
 
-    public function registerAbilities(InitialiseMCPServerEvent $event): void
+    public function registerAbilities(RegisterAbilitiesEvent $event): void
     {
         $this->loadLanguage();
 
