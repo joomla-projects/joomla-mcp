@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "915efc77976eacddc57d3da3abab537c",
+    "content-hash": "c77077b3af9eff55644d7114588c8f26",
     "packages": [
         {
             "name": "algo26-matthias/idna-convert",
@@ -2502,16 +2502,16 @@
         },
         {
             "name": "logiscape/mcp-sdk-php",
-            "version": "v2.0.1",
+            "version": "v2.0.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/logiscape/mcp-sdk-php.git",
-                "reference": "262c0daba4b3bbe5c9a2df7d9833573eb01bb553"
+                "reference": "d3bebb75596964521964170f293a0e68a845c32b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/logiscape/mcp-sdk-php/zipball/262c0daba4b3bbe5c9a2df7d9833573eb01bb553",
-                "reference": "262c0daba4b3bbe5c9a2df7d9833573eb01bb553",
+                "url": "https://api.github.com/repos/logiscape/mcp-sdk-php/zipball/d3bebb75596964521964170f293a0e68a845c32b",
+                "reference": "d3bebb75596964521964170f293a0e68a845c32b",
                 "shasum": ""
             },
             "require": {
@@ -2541,9 +2541,9 @@
             "description": "Model Context Protocol SDK for PHP",
             "support": {
                 "issues": "https://github.com/logiscape/mcp-sdk-php/issues",
-                "source": "https://github.com/logiscape/mcp-sdk-php/tree/v2.0.1"
+                "source": "https://github.com/logiscape/mcp-sdk-php/tree/v2.0.4"
             },
-            "time": "2026-08-18T20:23:27+00:00"
+            "time": "2026-12-08T20:36:37+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -9676,7 +9676,6 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "logiscape/mcp-sdk-php": 10,
         "tobscure/json-api": 20
     },
     "prefer-stable": false,
@@ -9688,9 +9687,9 @@
         "ext-gd": "*",
         "ext-dom": "*"
     },
-    "platform-dev": {},
+    "platform-dev": [],
     "platform-overrides": {
         "php": "8.3.0"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.3.0"
 }
