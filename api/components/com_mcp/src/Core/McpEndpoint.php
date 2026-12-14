@@ -125,6 +125,14 @@ class McpEndpoint
 
             $this->logger->info("MCP: Token validation successful for user: " . $tokenInfo->userid);
             $user = new User($tokenInfo->userid);
+
+            // A token outlives changes to its user, so a deleted or blocked user must not get in with it.
+            if (!$user->id || $user->block) {
+                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $tokenInfo->userid);
+
+                return $this->createUnauthorizedResponse('Invalid or expired token');
+            }
+
             $this->setCurrentUser($user);
             Factory::getApplication()->loadIdentity($user);
             Factory::getSession()->set('user', $user);
@@ -132,7 +140,7 @@ class McpEndpoint
             $server = new Server($this->config['server_name'] ?? 'Joomla MCP Server');
 
             // Register handlers
-            $this->registerAbilities($server, $this->abilityRegistry);
+            $this->registerAbilities($server, $this->abilityRegistry->forUser($user));
 
             /**
              * Clients of the handshake era send a session id, but nothing is kept between requests:

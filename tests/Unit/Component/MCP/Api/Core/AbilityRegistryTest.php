@@ -11,7 +11,10 @@
 namespace Joomla\Tests\Unit\Component\MCP\Api\Core;
 
 use Joomla\CMS\MCP\Tool\ToolInterface;
+use Joomla\CMS\MCP\Tool\ToolResult;
+use Joomla\CMS\User\User;
 use Joomla\Component\MCP\Api\Core\AbilityRegistry;
+use Joomla\Component\MCP\Api\Exception\AbilityNotFoundException;
 use Joomla\Tests\Unit\UnitTestCase;
 use Psr\Log\LoggerInterface;
 
@@ -94,5 +97,76 @@ class AbilityRegistryTest extends UnitTestCase
 
         $this->assertSame($first, $registry->getTool('article.get'));
         $this->assertCount(2, $registry->getTools());
+    }
+
+    /**
+     * Build a tool that authorises only users it is told to.
+     *
+     * @param string  $name     The tool name
+     * @param boolean $allowed  Whether the tool authorises the user
+     *
+     * @return ToolInterface
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createRestrictedTool(string $name, bool $allowed): ToolInterface
+    {
+        return new class ($name, $allowed) implements ToolInterface {
+            public function __construct(private readonly string $name, private readonly bool $allowed)
+            {
+            }
+
+            public function getName(): string
+            {
+                return $this->name;
+            }
+
+            public function getSchema(): array
+            {
+                return [];
+            }
+
+            public function execute(array $params): ToolResult
+            {
+                return ToolResult::text('');
+            }
+
+            public function isAuthorised(User $user): bool
+            {
+                return $this->allowed;
+            }
+        };
+    }
+
+    /**
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testForUserKeepsOnlyAuthorisedAbilities(): void
+    {
+        $registry = new AbilityRegistry();
+        $registry->addAbility($this->createRestrictedTool('allowed', true));
+        $registry->addAbility($this->createRestrictedTool('denied', false));
+
+        $filtered = $registry->forUser($this->createMock(User::class));
+
+        $this->assertSame(['allowed'], array_keys($filtered->getTools()));
+        $this->assertCount(2, $registry->getTools(), 'The original registry is left untouched.');
+    }
+
+    /**
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function testAnUnauthorisedToolIsReportedAsUnknown(): void
+    {
+        $registry = new AbilityRegistry();
+        $registry->addAbility($this->createRestrictedTool('denied', false));
+
+        $this->expectException(AbilityNotFoundException::class);
+
+        $registry->forUser($this->createMock(User::class))->getTool('denied');
     }
 }

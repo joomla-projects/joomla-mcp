@@ -2,6 +2,7 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Api\Tool;
 
+use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
@@ -91,5 +92,72 @@ final class WebserviceToolTest extends TestCase
 
         self::assertArrayHasKey('meta', $schema['properties']);
         self::assertSame(['items'], $schema['required']);
+    }
+
+    /**
+     * @param list<string> $granted    Actions the user holds on com_content.
+     * @param list<int>    $categories Categories the user may create in.
+     */
+    private function user(array $granted, array $categories = []): User
+    {
+        $user = $this->createMock(User::class);
+        $user->method('authorise')->willReturnCallback(
+            static fn (string $action, ?string $asset = null): bool => $asset === 'com_content' && \in_array($action, $granted, true),
+        );
+        $user->method('getAuthorisedCategories')->willReturn($categories);
+
+        return $user;
+    }
+
+    private function toolFor(string $operationId): WebserviceTool
+    {
+        foreach ((new OperationCompiler())->compile(ArticlesController::class) as $operation) {
+            if ($operation->operationId === $operationId) {
+                return new WebserviceTool($operation, $this->dispatcherReturning(new OperationResult(200, [])));
+            }
+        }
+
+        self::fail('Unknown operation ' . $operationId);
+    }
+
+    public function testEveryToolNeedsAccessToTheComponent(): void
+    {
+        $user = $this->user(['core.create', 'core.edit', 'core.delete']);
+
+        foreach (['list', 'get', 'create', 'update', 'delete'] as $operation) {
+            self::assertFalse($this->toolFor('content.articles.' . $operation)->isAuthorised($user), $operation);
+        }
+    }
+
+    public function testReadingNeedsNoFurtherAction(): void
+    {
+        self::assertTrue($this->toolFor('content.articles.list')->isAuthorised($this->user(['core.manage'])));
+        self::assertTrue($this->toolFor('content.articles.get')->isAuthorised($this->user(['core.manage'])));
+    }
+
+    public function testDeletingNeedsTheDeleteAction(): void
+    {
+        self::assertFalse($this->toolFor('content.articles.delete')->isAuthorised($this->user(['core.manage'])));
+        self::assertTrue(
+            $this->toolFor('content.articles.delete')->isAuthorised($this->user(['core.manage', 'core.delete'])),
+        );
+    }
+
+    public function testCreatingIsAllowedThroughASingleCategory(): void
+    {
+        $tool = $this->toolFor('content.articles.create');
+
+        self::assertFalse($tool->isAuthorised($this->user(['core.manage'])));
+        self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.create'])));
+        self::assertTrue($tool->isAuthorised($this->user(['core.manage'], [13])));
+    }
+
+    public function testEditingNeedsTheEditActionOrEditOwn(): void
+    {
+        $tool = $this->toolFor('content.articles.update');
+
+        self::assertFalse($tool->isAuthorised($this->user(['core.manage'])));
+        self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.edit'])));
+        self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.edit.own'])));
     }
 }
