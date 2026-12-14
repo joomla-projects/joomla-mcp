@@ -77,4 +77,19 @@ final class WebserviceToolTest extends TestCase
         self::assertTrue($result->isError());
         self::assertNull($result->getStructuredContent());
     }
+
+    public function testThePagingMetaOfAListIsReportedNextToItsItems(): void
+    {
+        $result = $this->tool(0, new OperationResult(200, [['id' => 1]], 'application/json', ['total-pages' => 6]))->execute([]);
+
+        self::assertSame(['items' => [['id' => 1]], 'meta' => ['total-pages' => 6]], $result->getStructuredContent());
+    }
+
+    public function testACollectionSchemaDeclaresTheOptionalMeta(): void
+    {
+        $schema = $this->tool(0, new OperationResult(200, []))->getSchema()['outputSchema'];
+
+        self::assertArrayHasKey('meta', $schema['properties']);
+        self::assertSame(['items'], $schema['required']);
+    }
 }

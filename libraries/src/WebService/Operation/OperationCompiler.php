@@ -81,6 +81,8 @@ final class OperationCompiler
                 exposeToMcp: $configuration->exposeToMcp,
                 public: $configuration->publicGets,
                 tags: [$tag],
+                resourceClass: $resourceClass,
+                responseType: OperationType::LIST,
             ),
             new OperationDefinition(
                 operationId: $prefix . '.get',
@@ -98,6 +100,8 @@ final class OperationCompiler
                 exposeToMcp: $configuration->exposeToMcp,
                 public: $configuration->publicGets,
                 tags: [$tag],
+                resourceClass: $resourceClass,
+                responseType: OperationType::READ,
             ),
             new OperationDefinition(
                 operationId: $prefix . '.create',
@@ -115,6 +119,8 @@ final class OperationCompiler
                 exposeToMcp: $configuration->exposeToMcp,
                 successStatus: 201,
                 tags: [$tag],
+                resourceClass: $resourceClass,
+                responseType: OperationType::READ,
             ),
             new OperationDefinition(
                 operationId: $prefix . '.update',
@@ -132,6 +138,8 @@ final class OperationCompiler
                 annotations: $this->annotations('PATCH'),
                 exposeToMcp: $configuration->exposeToMcp,
                 tags: [$tag],
+                resourceClass: $resourceClass,
+                responseType: OperationType::READ,
             ),
             new OperationDefinition(
                 operationId: $prefix . '.delete',

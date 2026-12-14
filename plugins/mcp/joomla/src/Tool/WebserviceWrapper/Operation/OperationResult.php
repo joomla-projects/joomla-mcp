@@ -20,10 +20,14 @@ namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation;
  */
 final readonly class OperationResult
 {
+    /**
+     * @param array<string, mixed>|null $meta The meta information of a list response, such as its page count.
+     */
     public function __construct(
         public int $statusCode,
         public mixed $body = null,
         public string $mediaType = 'application/json',
+        public ?array $meta = null,
     ) {
     }
 
