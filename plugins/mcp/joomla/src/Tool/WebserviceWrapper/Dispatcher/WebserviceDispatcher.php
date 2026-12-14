@@ -56,7 +56,7 @@ class WebserviceDispatcher
 
         $source = $this->requestSource($operation, $input, $component);
 
-        $requestInput = new WebserviceInput($source, $input->body, $input->query, $operation->method, routeVariables: $input->path);
+        $requestInput = new WebserviceInput($source, $input->body, $input->query, $operation->method, routeVariables: array_replace($operation->context, $input->path));
         $application  = new ApiApplication($parent, $requestInput, $this->createActiveRoute($operation, $input, $component));
         $factoryState = $this->replaceFactoryState($application);
         $outputLevel  = ob_get_level();
@@ -123,7 +123,7 @@ class WebserviceDispatcher
      */
     private function createActiveRoute(OperationDefinition $operation, OperationInput $input, string $component): Registry
     {
-        $vars = array_replace($input->path, ['component' => $component, 'public' => $operation->public]);
+        $vars = array_replace($operation->context, $input->path, ['component' => $component, 'public' => $operation->public]);
 
         return new Registry(['controller' => $operation->controller, 'task' => $operation->task, 'vars' => $vars]);
     }
