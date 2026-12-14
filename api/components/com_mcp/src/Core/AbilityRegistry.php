@@ -22,6 +22,7 @@ use Joomla\CMS\MCP\Resource\ResourceTemplateInterface;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\User\User;
 use Joomla\Component\MCP\Api\Exception\AbilityNotFoundException;
+use Mcp\Shared\UriTemplate;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -96,6 +97,17 @@ class AbilityRegistry
             $this->logger->warning(\sprintf('MCP: %s already registered, ignoring duplicate: %s', $label, $key));
 
             return;
+        }
+
+        // A template the read path cannot match would be advertised but unreadable.
+        if ($ability instanceof ResourceTemplateInterface) {
+            try {
+                new UriTemplate($ability->getUriTemplate());
+            } catch (\InvalidArgumentException $e) {
+                $this->logger->warning(\sprintf('MCP: Ignoring resource template %s: %s', $key, $e->getMessage()));
+
+                return;
+            }
         }
 
         $this->{$store}[$key] = $ability;
@@ -221,6 +233,32 @@ class AbilityRegistry
      *
      * @since  __DEPLOY_VERSION__
      */
+    /**
+     * Find the resource template a concrete URI belongs to
+     *
+     * Templates are tried in the order they were registered; the first match wins.
+     *
+     * @param   string  $uri  The requested URI
+     *
+     * @return  array{0: ResourceTemplateInterface, 1: array<string, string>}  The template and its variable values
+     *
+     * @throws  AbilityNotFoundException  If no template matches
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function matchResourceTemplate(string $uri): array
+    {
+        foreach ($this->resourceTemplates as $template) {
+            $variables = (new UriTemplate($template->getUriTemplate()))->extract($uri);
+
+            if ($variables !== null) {
+                return [$template, $variables];
+            }
+        }
+
+        throw new AbilityNotFoundException('Resource not found: ' . $uri);
+    }
+
     public function getPrompts(): array
     {
         return $this->prompts;

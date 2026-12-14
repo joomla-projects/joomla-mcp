@@ -50,13 +50,26 @@ interface PromptInterface
     public function getTitle(): string;
 
     /**
-     * Get the prompt arguments
+     * Get the arguments the prompt accepts
      *
-     * @return  array
+     * Each entry is an array with a `name`, and optionally a `title`, a `description` and a boolean `required`.
+     *
+     * @return  array<int, array{name: string, title?: string, description?: string, required?: bool}>
      *
      * @since   __DEPLOY_VERSION__
      */
     public function getArguments(): array;
+
+    /**
+     * Resolve the prompt into the messages for the given arguments
+     *
+     * @param   array<string, string>  $arguments  The argument values supplied by the client, keyed by name
+     *
+     * @return  PromptResult
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function get(array $arguments): PromptResult;
 
     /**
      * Reports whether the user may see and use this prompt.

@@ -34,6 +34,9 @@ interface ResourceTemplateInterface
     /**
      * Get the URI template
      *
+     * `{name}` stands for a single path segment, `{+name}` for a value that may contain slashes. Other URI template
+     * operators are not supported; a template that uses them is not registered.
+     *
      * @return  string
      *
      * @since   __DEPLOY_VERSION__
@@ -66,6 +69,18 @@ interface ResourceTemplateInterface
      * @since   __DEPLOY_VERSION__
      */
     public function getMimeType(): string;
+
+    /**
+     * Read the resource a URI matching the template points to
+     *
+     * @param   string                 $uri        The requested URI
+     * @param   array<string, string>  $variables  The values of the template variables found in the URI, keyed by name
+     *
+     * @return  ResourceResult
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function read(string $uri, array $variables): ResourceResult;
 
     /**
      * Reports whether the user may see and use this resource template.
