@@ -102,15 +102,15 @@ final class OperationCompiler
         array $convention,
         ResourceOperations $configuration,
     ): OperationDefinition {
-        $resourceClass  = $convention['resourceClass'];
-        $resource       = $convention['resource'];
-        $collection     = $convention['collection'];
-        $name           = $convention['operationPrefix'] . '.' . $task->verb();
-        $pathParameters = $this->pathParameters($route);
-        $pathSchemas    = array_map(static fn (array $parameter) => $parameter['schema'], $pathParameters);
-        $requestType    = $task->requestType();
-        $responseType   = $task->responseType();
-        $bodySchema     = $requestType === null ? [] : $this->schemaFactory->create($resourceClass, $requestType);
+        $resourceClass   = $convention['resourceClass'];
+        $resource        = $convention['resource'];
+        $collection      = $convention['collection'];
+        $name            = $convention['operationPrefix'] . '.' . $task->verb();
+        $pathParameters  = $this->pathParameters($route);
+        $pathSchemas     = array_map(static fn (array $parameter) => $parameter['schema'], $pathParameters);
+        $requestType     = $task->requestType();
+        $responseType    = $task->responseType();
+        $bodySchema      = $requestType === null ? [] : $this->schemaFactory->create($resourceClass, $requestType);
         $queryParameters = [];
 
         $acl = ['component' => $convention['component']];

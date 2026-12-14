@@ -8,7 +8,6 @@ use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Component\Tags\Api\Controller\TagsController;
 use Joomla\Component\Users\Api\Controller\LevelsController;
 use Joomla\Component\Users\Api\Controller\UsersController;
-use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationArgumentMapper;
 use Joomla\Router\Route;
 use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\Fixture\Shop\Controller\ProductsController;
 use PHPUnit\Framework\TestCase;
