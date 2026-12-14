@@ -10,16 +10,34 @@
 
 namespace Joomla\Component\Users\Api\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Items;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
+use Joomla\CMS\WebService\Operation\OperationType;
 
-class Level extends BaseResource
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
+
+/**
+ * A view access level as the web services return and accept it.
+ *
+ * @since  __DEPLOY_VERSION__
+ */
+final class Level extends BaseResource
 {
-    public function __construct(
-        #[Guarded]
-        public int $id,
-        public string $title,
-        public string $rules,
-    ) {
-    }
+    #[Guarded]
+    public int $id;
+
+    #[Required([OperationType::CREATE])]
+    public string $title;
+
+    #[Description(
+        'The identifiers of the user groups that have this access level. A single level reports them as a list, the '
+        . 'list of levels as a JSON encoded string.'
+    )]
+    #[Items('integer')]
+    public array|string $rules = [];
 }

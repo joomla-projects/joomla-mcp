@@ -10,6 +10,8 @@
 
 namespace Joomla\CMS\WebService\Operation\Attribute;
 
+use Joomla\CMS\WebService\Operation\ContextParameter;
+
 /**
  * Opts a Joomla API controller into convention-derived CRUD operations.
  *
@@ -21,16 +23,15 @@ namespace Joomla\CMS\WebService\Operation\Attribute;
 final readonly class ResourceOperations
 {
     /**
-     * @param class-string|null $resourceClass
+     * @param class-string|null      $resourceClass
+     * @param list<ContextParameter> $context  Route defaults the controller reads, see ContextParameter.
      *
      * @since  __DEPLOY_VERSION__
      */
     public function __construct(
         public ?string $resourceClass = null,
-        public ?string $basePath = null,
-        public ?string $controller = null,
-        public bool $publicGets = false,
         public bool $exposeToMcp = true,
+        public array $context = [],
     ) {
     }
 }

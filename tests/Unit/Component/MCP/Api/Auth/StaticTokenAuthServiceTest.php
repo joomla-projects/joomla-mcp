@@ -58,10 +58,12 @@ class StaticTokenAuthServiceTest extends UnitTestCase
         $identity = (new StaticTokenAuthService($model))->validateToken($token);
 
         $this->assertNotNull($identity);
-        $this->assertSame($token, $identity->token);
-        $this->assertNotSame($seed, $identity->token);
-        $this->assertSame(7, $identity->userid);
-        $this->assertSame('Desktop client', $identity->client_name);
+        $this->assertSame(42, $identity->id);
+        $this->assertSame(7, $identity->userId);
+        $this->assertSame('Desktop client', $identity->name);
+        // The connection carries neither the token nor the seed it was derived from.
+        $this->assertNotContains($token, get_object_vars($identity));
+        $this->assertNotContains($seed, get_object_vars($identity));
     }
 
     public function testTamperedTokenIsRejected(): void

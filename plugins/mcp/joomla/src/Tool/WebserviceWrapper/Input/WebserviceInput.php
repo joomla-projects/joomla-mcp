@@ -42,6 +42,7 @@ final class WebserviceInput extends Json
         string $method,
         array $server = [],
         array $options = [],
+        array $routeVariables = [],
     ) {
         parent::__construct($source, $options);
 
@@ -63,7 +64,9 @@ final class WebserviceInput extends Json
             $server,
         );
 
-        $post = $this->requestMethod === 'POST' ? $body : [];
+        // The API application hands the variables of a route to the body of a POST request, and controllers such as
+        // the one of the categories look for them there.
+        $post = $this->requestMethod === 'POST' ? array_replace($body, $routeVariables) : [];
 
         // Existing Joomla and third-party controllers may use any of these request views.
         $this->inputs['json']    = $this;

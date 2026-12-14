@@ -30,6 +30,14 @@ final class ResourceNormaliser
         ResourceInterface $resource,
         OperationType $operationType = OperationType::READ,
     ): array {
+        return $this->normaliseObject($resource, $operationType);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function normaliseObject(object $resource, OperationType $operationType): array
+    {
         $data = $resource instanceof BaseResource
             ? $this->normaliseValue($resource->getAdditionalProperties(), $operationType)
             : [];
@@ -66,10 +74,6 @@ final class ResourceNormaliser
 
     private function normaliseValue(mixed $value, OperationType $operationType): mixed
     {
-        if ($value instanceof ResourceInterface) {
-            return $this->normalise($value, $operationType);
-        }
-
         if ($value instanceof \DateTimeInterface) {
             return $value->format(\DateTimeInterface::ATOM);
         }
@@ -87,6 +91,12 @@ final class ResourceNormaliser
                 fn (mixed $item): mixed => $this->normaliseValue($item, $operationType),
                 $value,
             );
+        }
+
+        // A plain value object, such as an article's images, is normalised like a resource. A stdClass is data, not a
+        // definition, and is kept as it is.
+        if (\is_object($value) && !$value instanceof \stdClass) {
+            return $this->normaliseObject($value, $operationType);
         }
 
         return $value;

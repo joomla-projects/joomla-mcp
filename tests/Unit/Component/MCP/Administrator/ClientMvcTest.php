@@ -294,5 +294,4 @@ class ClientMvcTest extends UnitTestCase
 
         $controller->regenerateToken();
     }
-
 }

@@ -127,6 +127,13 @@ class ClientModel extends AdminModel
             return false;
         }
 
+        // Existing clients without a saved selection retain access to all registered abilities of that kind.
+        foreach (['tools_mode', 'resources_mode', 'prompts_mode'] as $mode) {
+            if ($form->getValue('id') && $form->getValue($mode, 'params') === null) {
+                $form->setValue($mode, 'params', 'exclude');
+            }
+        }
+
         return $form;
     }
 

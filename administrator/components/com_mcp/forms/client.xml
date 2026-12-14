@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <form addfieldprefix="Joomla\Component\MCP\Administrator\Field">
+	<config>
+		<inlinehelp button="show"/>
+	</config>
 	<fieldset name="details">
 		<field
 			name="id"
@@ -11,6 +14,7 @@
 			name="client_name"
 			type="text"
 			label="COM_MCP_FIELD_CLIENT_NAME_LABEL"
+			description="COM_MCP_FIELD_CLIENT_NAME_DESCRIPTION"
 			required="true"
 		/>
 
@@ -18,6 +22,7 @@
 			name="client_token"
 			type="text"
 			label="COM_MCP_FIELD_CLIENT_TOKEN_LABEL"
+			description="COM_MCP_FIELD_CLIENT_TOKEN_DESC"
 			readonly="true"
 			class="readonly font-monospace"
 		/>
@@ -43,6 +48,103 @@
 			type="hidden"
 		/>
 	</fieldset>
+
+	<fields name="params">
+		<fieldset name="tools" label="COM_MCP_FIELDSET_TOOLS">
+			<field
+				name="tools_mode"
+				type="radio"
+				label="COM_MCP_FIELD_TOOLS_MODE_LABEL"
+				description="COM_MCP_FIELD_TOOLS_MODE_DESC"
+				default="include"
+				required="true"
+				filter="string"
+				validate="options"
+				>
+				<option value="include">COM_MCP_FIELD_TOOLS_MODE_INCLUDE</option>
+				<option value="exclude">COM_MCP_FIELD_TOOLS_MODE_EXCLUDE</option>
+			</field>
+
+			<field
+				name="tools"
+				type="mcptools"
+				label="COM_MCP_FIELD_TOOLS_LABEL"
+				description="COM_MCP_FIELD_TOOLS_DESC"
+				multiple="true"
+				layout="joomla.form.field.list-fancy-select"
+				filter="array"
+				validate="options"
+			/>
+
+			<field
+				name="exclude_descriptions"
+				type="radio"
+				label="COM_MCP_FIELD_EXCLUDE_DESCRIPTIONS_LABEL"
+				description="COM_MCP_FIELD_EXCLUDE_DESCRIPTIONS_DESC"
+				layout="joomla.form.field.radio.switcher"
+				default="0"
+				filter="integer"
+				validate="options"
+				>
+				<option value="0">JNO</option>
+				<option value="1">JYES</option>
+			</field>
+		</fieldset>
+
+		<fieldset name="resources" label="COM_MCP_FIELDSET_RESOURCES">
+			<field
+				name="resources_mode"
+				type="radio"
+				label="COM_MCP_FIELD_RESOURCES_MODE_LABEL"
+				description="COM_MCP_FIELD_RESOURCES_MODE_DESC"
+				default="include"
+				required="true"
+				filter="string"
+				validate="options"
+				>
+				<option value="include">COM_MCP_FIELD_RESOURCES_MODE_INCLUDE</option>
+				<option value="exclude">COM_MCP_FIELD_RESOURCES_MODE_EXCLUDE</option>
+			</field>
+
+			<field
+				name="resources"
+				type="mcpresources"
+				label="COM_MCP_FIELD_RESOURCES_LABEL"
+				description="COM_MCP_FIELD_RESOURCES_DESC"
+				multiple="true"
+				layout="joomla.form.field.list-fancy-select"
+				filter="array"
+				validate="options"
+			/>
+		</fieldset>
+
+		<fieldset name="prompts" label="COM_MCP_FIELDSET_PROMPTS">
+			<field
+				name="prompts_mode"
+				type="radio"
+				label="COM_MCP_FIELD_PROMPTS_MODE_LABEL"
+				description="COM_MCP_FIELD_PROMPTS_MODE_DESC"
+				default="include"
+				required="true"
+				filter="string"
+				validate="options"
+				>
+				<option value="include">COM_MCP_FIELD_PROMPTS_MODE_INCLUDE</option>
+				<option value="exclude">COM_MCP_FIELD_PROMPTS_MODE_EXCLUDE</option>
+			</field>
+
+			<field
+				name="prompts"
+				type="mcpprompts"
+				label="COM_MCP_FIELD_PROMPTS_LABEL"
+				description="COM_MCP_FIELD_PROMPTS_DESC"
+				multiple="true"
+				layout="joomla.form.field.list-fancy-select"
+				filter="array"
+				validate="options"
+			/>
+		</fieldset>
+	</fields>
 
 	<fieldset name="details2">
 		<field
