@@ -109,7 +109,7 @@ final class WebserviceToolProvider
                 continue;
             }
 
-            $tools[] = new WebserviceTool($operation, $this->dispatcher, application: $this->application);
+            $tools[] = new WebserviceTool($operation, $this->dispatcher);
         }
 
         return $tools;

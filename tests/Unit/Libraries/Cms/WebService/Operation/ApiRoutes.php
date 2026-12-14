@@ -30,7 +30,7 @@ final class ApiRoutes
      *
      * @since  __DEPLOY_VERSION__
      */
-    public static function crud(string $path, string $controller, array $defaults): array
+    public static function createCrudRoutes(string $path, string $controller, array $defaults): array
     {
         $getDefaults = ['public' => false] + $defaults;
 
