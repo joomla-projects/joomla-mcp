@@ -17,6 +17,8 @@ namespace Joomla\Component\MCP\Api\Core;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\MCP\Prompt\PromptInterface;
+use Joomla\CMS\MCP\Prompt\PromptResult;
 use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Resource\ResourceResult;
 use Joomla\CMS\MCP\Resource\ResourceTemplateInterface;
@@ -35,9 +37,12 @@ use Mcp\Server\Server;
 use Mcp\Server\Transport\Http\BufferedIo;
 use Mcp\Server\Transport\Http\HttpMessage;
 use Mcp\Types\CallToolResult;
+use Mcp\Types\GetPromptResult;
+use Mcp\Types\ListPromptsResult;
 use Mcp\Types\ListResourcesResult;
 use Mcp\Types\ListResourceTemplatesResult;
 use Mcp\Types\ListToolsResult;
+use Mcp\Types\Prompt;
 use Mcp\Types\ReadResourceResult;
 use Mcp\Types\Resource;
 use Mcp\Types\ResourceTemplate;
@@ -249,18 +254,43 @@ class McpEndpoint
         // Register resources/read handler
         $server->registerHandler('resources/read', function ($params) use ($server, $abilityRegistry) {
             try {
-                $resource = $abilityRegistry->getResource($params->uri);
+                return $this->toReadResourceResult($abilityRegistry->getResource($params->uri)->read());
+            } catch (AbilityNotFoundException) {
+                // Not a fixed resource; a template may cover the URI.
+            }
+
+            try {
+                [$template, $variables] = $abilityRegistry->matchResourceTemplate($params->uri);
             } catch (AbilityNotFoundException) {
                 $modern = $server->getSession()?->clientSupportsFeature('resource_not_found_invalid_params') ?? false;
                 throw McpServerException::unknownResource($params->uri, $modern);
             }
 
-            return $this->toReadResourceResult($resource->read());
+            return $this->toReadResourceResult($template->read($params->uri, $variables));
         });
 
         // Register resources/templates/list handler
         $server->registerHandler('resources/templates/list', function () use ($abilityRegistry) {
             return $this->toListResourceTemplatesResult($abilityRegistry->getResourceTemplates());
+        });
+
+        // Register prompts/list handler
+        $server->registerHandler('prompts/list', function () use ($abilityRegistry) {
+            return $this->toListPromptsResult($abilityRegistry->getPrompts());
+        });
+
+        // Register prompts/get handler
+        $server->registerHandler('prompts/get', function ($params) use ($abilityRegistry) {
+            try {
+                $prompt = $abilityRegistry->getPrompt($params->name);
+            } catch (AbilityNotFoundException) {
+                throw McpServerException::unknownPrompt($params->name);
+            }
+
+            // The SDK hands the arguments over as an object with one property per argument.
+            $arguments = json_decode(json_encode($params->arguments ?? []), true) ?: [];
+
+            return $this->toGetPromptResult($prompt->get($arguments));
         });
     }
 
@@ -287,6 +317,64 @@ class McpEndpoint
         }
 
         return CallToolResult::fromResponseData($data);
+    }
+
+    /**
+     * Convert a prompt result to the SDK wire format
+     *
+     * @param PromptResult $result The prompt result
+     *
+     * @return  GetPromptResult
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function toGetPromptResult(PromptResult $result): GetPromptResult
+    {
+        $data = ['messages' => array_map(static fn ($message) => $message->toArray(), $result->getMessages())];
+
+        if ($result->getDescription() !== null) {
+            $data['description'] = $result->getDescription();
+        }
+
+        return GetPromptResult::fromResponseData($data);
+    }
+
+    /**
+     * Convert registered prompts to the SDK wire format
+     *
+     * @param PromptInterface[] $prompts The registered prompts
+     *
+     * @return  ListPromptsResult
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function toListPromptsResult(array $prompts): ListPromptsResult
+    {
+        $definitions = [];
+
+        foreach ($prompts as $prompt) {
+            $definition = [
+                'name'        => $prompt->getName(),
+                'title'       => $prompt->getTitle(),
+                'description' => $prompt->getDescription(),
+                'arguments'   => $prompt->getArguments(),
+            ];
+
+            // Validate each entry through the SDK so one invalid prompt cannot fail the whole list.
+            try {
+                Prompt::fromArray($definition)->validate();
+            } catch (\InvalidArgumentException $e) {
+                $this->logger->warning(
+                    \sprintf('MCP: Skipping invalid prompt (name="%s"): %s', $prompt->getName(), $e->getMessage())
+                );
+
+                continue;
+            }
+
+            $definitions[] = $definition;
+        }
+
+        return ListPromptsResult::fromResponseData(['prompts' => $definitions]);
     }
 
     /**
