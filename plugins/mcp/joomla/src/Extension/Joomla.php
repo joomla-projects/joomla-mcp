@@ -10,9 +10,9 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Extension;
 
-use Joomla\CMS\Application\ApiApplication;
 use Joomla\CMS\Event\Application\BeforeApiRouteEvent;
 use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
@@ -74,8 +74,8 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
     {
         $application = $this->getApplication();
 
-        if ($application instanceof ApiApplication) {
-            return $application->getApiRouter();
+        if ($application->isClient('api')) {
+            return Factory::getContainer()->get(ApiRouter::class);
         }
 
         $router = new ApiRouter($application);
