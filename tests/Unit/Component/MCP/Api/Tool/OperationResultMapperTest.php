@@ -15,6 +15,7 @@ use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResultMapper;
+use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,7 +25,7 @@ final class OperationResultMapperTest extends TestCase
 {
     private function operation(string $suffix): OperationDefinition
     {
-        foreach ((new OperationCompiler())->compile(ArticlesController::class, 'com_content') as $operation) {
+        foreach ((new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content'])) as $operation) {
             if (str_ends_with($operation->operationId, '.' . $suffix)) {
                 return $operation;
             }

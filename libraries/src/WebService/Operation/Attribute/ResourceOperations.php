@@ -30,9 +30,6 @@ final readonly class ResourceOperations
      */
     public function __construct(
         public ?string $resourceClass = null,
-        public ?string $basePath = null,
-        public ?string $controller = null,
-        public bool $publicGets = false,
         public bool $exposeToMcp = true,
         public array $context = [],
     ) {

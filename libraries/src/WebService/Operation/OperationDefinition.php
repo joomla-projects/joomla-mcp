@@ -11,7 +11,7 @@
 namespace Joomla\CMS\WebService\Operation;
 
 /**
- * Canonical transport-neutral definition of a web service operation.
+ * Canonical transport-neutral definition of a web service operation: what one route of the API takes and returns.
  *
  * @since  __DEPLOY_VERSION__
  */
@@ -22,9 +22,14 @@ final readonly class OperationDefinition
      * @param array<string, mixed>|null $outputSchema
      * @param array<string, mixed> $requestBodySchema
      * @param array<string, array{argument: string, schema: array<string, mixed>}> $queryParameters
-     * @param array<string, array{argument: string, schema: array<string, mixed>}> $pathParameters
+     * @param array<string, array{argument: string, schema: array<string, mixed>, rule?: string}> $pathParameters
      * @param array<string, mixed> $acl
-     * @param array<string, bool> $annotations
+     * @param string $operationId The unique name of the operation.
+     * @param string $name The name of the operation without its context. Routes that lead to the same task of a
+     *        controller for different contexts share it.
+     * @param array<string, string|int> $context The values the route sets for the context of the controller, such as
+     *        the extension whose categories it serves.
+     * @param array<string, ContextParameter> $contextParameters What the values of the context mean, by name.
      * @param list<string> $tags
      * @param class-string<\Joomla\CMS\WebService\Definition\Resource\ResourceInterface>|null $resourceClass The resource the
      *        operation returns, if it returns one.
@@ -35,6 +40,7 @@ final readonly class OperationDefinition
      */
     public function __construct(
         public string $operationId,
+        public string $name,
         public string $method,
         public string $path,
         public string $controller,
@@ -47,7 +53,8 @@ final readonly class OperationDefinition
         public array $queryParameters = [],
         public array $pathParameters = [],
         public array $acl = [],
-        public array $annotations = [],
+        public array $context = [],
+        public array $contextParameters = [],
         public bool $exposeToMcp = true,
         public bool $public = false,
         public int $successStatus = 200,
