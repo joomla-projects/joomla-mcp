@@ -15,6 +15,7 @@ use Joomla\CMS\MVC\Factory\MVCFactoryServiceInterface;
 use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
+use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\ContextMerger;
 use Joomla\Router\Route;
 use Joomla\Router\Router;
 use Psr\Log\LoggerInterface;
@@ -43,6 +44,7 @@ final class WebserviceToolProvider
         private readonly CMSApplicationInterface $application,
         private readonly Router $router,
         private readonly LoggerInterface $logger = new NullLogger(),
+        private readonly ContextMerger $contextMerger = new ContextMerger(),
     ) {
     }
 
@@ -54,21 +56,20 @@ final class WebserviceToolProvider
     public function getTools(): array
     {
         // The web services plugins have registered their routes with the router by the time tools are asked for.
-        $routes      = $this->router->getRoutes();
         $controllers = [];
         $tools       = [];
 
-        foreach ($routes as $route) {
+        foreach ($this->router->getRoutes() as $route) {
             $component = $route->getDefaults()['component'] ?? null;
             $name      = explode('.', (string) $route->getController(), 2)[0];
 
             if (\is_string($component) && $name !== '') {
-                $controllers[$component][$name] = true;
+                $controllers[$component][$name][] = $route;
             }
         }
 
         foreach ($controllers as $component => $names) {
-            foreach (array_keys($names) as $name) {
+            foreach ($names as $name => $routes) {
                 // A component that describes its controller wrongly loses its own tools, not everybody else's.
                 try {
                     $tools = [...$tools, ...$this->getControllerTools($component, $name, $routes)];
@@ -86,7 +87,7 @@ final class WebserviceToolProvider
     /**
      * Creates the tools for one routed controller.
      *
-     * @param Route[] $routes
+     * @param Route[] $routes  The routes that lead to the controller
      *
      * @return list<WebserviceTool>
      *
@@ -102,12 +103,13 @@ final class WebserviceToolProvider
 
         $tools = [];
 
-        foreach ($this->compiler->compile($class, $component, $routes) as $operation) {
+        // The API has one operation for each route. A tool takes the context of a controller as an argument instead.
+        foreach ($this->contextMerger->merge($this->compiler->compile($class, $routes)) as $operation) {
             if (!$operation->exposeToMcp) {
                 continue;
             }
 
-            $tools[] = new WebserviceTool($operation, $this->dispatcher);
+            $tools[] = new WebserviceTool($operation, $this->dispatcher, application: $this->application);
         }
 
         return $tools;

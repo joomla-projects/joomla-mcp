@@ -101,7 +101,8 @@ class WebserviceDispatcher
         OperationInput $input,
         string $component,
     ): array {
-        $source               = array_replace_recursive($input->body, $input->query, $input->path);
+        // The context of the operation stands in for the defaults its route would have set.
+        $source               = array_replace_recursive($input->body, $input->query, $operation->context, $input->path);
         $source['data']       = $input->body;
         $source['option']     = $component;
         $source['controller'] = $operation->controller;

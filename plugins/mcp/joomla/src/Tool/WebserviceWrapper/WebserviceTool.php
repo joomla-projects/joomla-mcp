@@ -9,12 +9,15 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper;
 
+use Joomla\CMS\Application\CMSApplicationInterface;
+use Joomla\CMS\Factory;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
 use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationArgumentMapper;
+use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResultMapper;
 
@@ -34,6 +37,7 @@ final class WebserviceTool implements ToolInterface
         private readonly WebserviceDispatcher $dispatcher,
         private readonly OperationArgumentMapper $argumentMapper = new OperationArgumentMapper(),
         private readonly OperationResultMapper $resultMapper = new OperationResultMapper(),
+        private readonly ?CMSApplicationInterface $application = null,
     ) {
     }
 
@@ -48,7 +52,7 @@ final class WebserviceTool implements ToolInterface
             'title'       => $this->operation->title,
             'description' => $this->operation->description,
             'inputSchema' => $this->operation->inputSchema,
-            'annotations' => $this->operation->annotations,
+            'annotations' => $this->annotations(),
         ];
 
         if ($this->operation->outputSchema !== null) {
@@ -66,42 +70,86 @@ final class WebserviceTool implements ToolInterface
      *
      * @since  __DEPLOY_VERSION__
      */
+    /**
+     * Tells a client what kind of change the tool makes, going by the HTTP method of the operation.
+     *
+     * @return array<string, bool>
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function annotations(): array
+    {
+        $method = $this->operation->method;
+
+        return [
+            'readOnlyHint'    => \in_array($method, ['GET', 'HEAD', 'OPTIONS'], true),
+            'destructiveHint' => $method === 'DELETE',
+            'idempotentHint'  => \in_array($method, ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'], true),
+        ];
+    }
+
+    /**
+     * A web service tool is offered whatever the user may do.
+     *
+     * A client reads the list of tools once, while permissions change and are often granted for single records only.
+     * So the list says nothing about them: every call is checked, by this tool for access to the component and by
+     * the web service for the record.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
     public function isAuthorised(User $user): bool
     {
-        // A controller that serves several components is offered when the user may use it for at least one of them.
-        $components = $this->operation->acl['contextComponents'] ?? [$this->operation->acl['component'] ?? null];
+        return true;
+    }
 
-        foreach ($components as $component) {
-            if ($component !== null && $this->isAuthorisedFor($user, $component)) {
-                return true;
+    /**
+     * Names the component of a call the current user may not manage, if there is one.
+     *
+     * The web services ask for this permission before any change. Their lists and single records do not, so the tool
+     * asks for it itself. A controller that serves several components is checked for the one the call names.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function deniedComponent(OperationInput $input): ?string
+    {
+        $components = [];
+
+        foreach ($this->operation->contextParameters as $name => $parameter) {
+            $value = $input->path[$name] ?? $this->operation->context[$name] ?? null;
+
+            if ($value !== null) {
+                $components = [...$components, ...$parameter->getComponents([$value])];
             }
         }
 
-        return false;
-    }
-
-    private function isAuthorisedFor(User $user, string $component): bool
-    {
-        if (!$user->authorise('core.manage', $component)) {
-            return false;
+        if ($components === []) {
+            $components = [$this->operation->acl['component'] ?? ''];
         }
 
-        return match ($action = $this->operation->acl['action'] ?? null) {
-            null          => true,
-            'core.create' => $user->authorise($action, $component)
-                || $user->getAuthorisedCategories($component, $action) !== [],
-            'core.edit' => $user->authorise($action, $component) || $user->authorise('core.edit.own', $component),
-            default     => $user->authorise($action, $component),
-        };
+        $user = ($this->application ?? Factory::getApplication())->getIdentity();
+
+        foreach ($components as $component) {
+            if ($user === null || !$user->authorise('core.manage', $component)) {
+                return $component;
+            }
+        }
+
+        return null;
     }
 
     public function execute(array $params): ToolResult
     {
         try {
-            $result = $this->resultMapper->map(
-                $this->operation,
-                $this->dispatcher->dispatch($this->operation, $this->argumentMapper->map($this->operation, $params)),
-            );
+            $input  = $this->argumentMapper->map($this->operation, $params);
+            $denied = $this->deniedComponent($input);
+
+            if ($denied !== null) {
+                return ToolResult::error(
+                    \sprintf('%s is not allowed: you may not manage %s.', $this->operation->operationId, $denied),
+                );
+            }
+
+            $result = $this->resultMapper->map($this->operation, $this->dispatcher->dispatch($this->operation, $input));
 
             $structured = $this->structuredContent($result);
             $text       = $this->formatBody($structured ?? $result->body, $result->statusCode);

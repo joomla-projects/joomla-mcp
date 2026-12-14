@@ -2,16 +2,19 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Api\Tool;
 
+use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
+use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\ContextMerger;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\WebserviceTool;
 use Joomla\Router\Route;
+use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 
 final class WebserviceToolTest extends TestCase
@@ -32,9 +35,17 @@ final class WebserviceToolTest extends TestCase
 
     private function tool(int $operationIndex, OperationResult $result): WebserviceTool
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class, 'com_content')[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
 
-        return new WebserviceTool($operation, $this->dispatcherReturning($result));
+        return new WebserviceTool($operation, $this->dispatcherReturning($result), application: $this->applicationOf($this->user(['core.manage'])));
+    }
+
+    private function applicationOf(?User $user): CMSApplicationInterface
+    {
+        $application = $this->createStub(CMSApplicationInterface::class);
+        $application->method('getIdentity')->willReturn($user);
+
+        return $application;
     }
 
     public function testACollectionReportsAnObjectOutputSchema(): void
@@ -97,83 +108,111 @@ final class WebserviceToolTest extends TestCase
     }
 
     /**
-     * @param list<string> $granted    Actions the user holds on com_content.
-     * @param list<int>    $categories Categories the user may create in.
+     * @param list<string> $granted Actions the user holds on com_content.
      */
-    private function user(array $granted, array $categories = []): User
+    private function user(array $granted): User
     {
-        $user = $this->createMock(User::class);
+        $user = $this->createStub(User::class);
         $user->method('authorise')->willReturnCallback(
             static fn (string $action, ?string $asset = null): bool => $asset === 'com_content' && \in_array($action, $granted, true),
         );
-        $user->method('getAuthorisedCategories')->willReturn($categories);
 
         return $user;
     }
 
-    private function toolFor(string $operationId): WebserviceTool
+    /**
+     * A tool whose dispatcher fails the test when it is reached.
+     */
+    private function toolFor(OperationDefinition $operation, ?User $user, bool $reached): WebserviceTool
     {
-        foreach ((new OperationCompiler())->compile(ArticlesController::class, 'com_content') as $operation) {
-            if ($operation->operationId === $operationId) {
-                return new WebserviceTool($operation, $this->dispatcherReturning(new OperationResult(200, [])));
-            }
+        $dispatcher = $this->createMock(WebserviceDispatcher::class);
+        $dispatcher->expects($reached ? self::once() : self::never())->method('dispatch')->willReturn(new OperationResult(200, []));
+
+        return new WebserviceTool($operation, $dispatcher, application: $this->applicationOf($user));
+    }
+
+    /**
+     * @return array<string, OperationDefinition> The operations of the articles, by the last part of their name.
+     */
+    private function articleOperations(): array
+    {
+        $operations = [];
+
+        foreach ((new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content'])) as $operation) {
+            $operations[substr(strrchr($operation->operationId, '.'), 1)] = $operation;
         }
 
-        self::fail('Unknown operation ' . $operationId);
+        return $operations;
     }
 
-    public function testEveryToolNeedsAccessToTheComponent(): void
+    /**
+     * @return list<OperationDefinition> The list of categories for com_content and com_contact, merged and unmerged.
+     */
+    private function categoryLists(): array
     {
-        $user = $this->user(['core.create', 'core.edit', 'core.delete']);
-
-        foreach (['list', 'get', 'create', 'update', 'delete'] as $operation) {
-            self::assertFalse($this->toolFor('content.articles.' . $operation)->isAuthorised($user), $operation);
-        }
-    }
-
-    public function testReadingNeedsNoFurtherAction(): void
-    {
-        self::assertTrue($this->toolFor('content.articles.list')->isAuthorised($this->user(['core.manage'])));
-        self::assertTrue($this->toolFor('content.articles.get')->isAuthorised($this->user(['core.manage'])));
-    }
-
-    public function testDeletingNeedsTheDeleteAction(): void
-    {
-        self::assertFalse($this->toolFor('content.articles.delete')->isAuthorised($this->user(['core.manage'])));
-        self::assertTrue(
-            $this->toolFor('content.articles.delete')->isAuthorised($this->user(['core.manage', 'core.delete'])),
-        );
-    }
-
-    public function testCreatingIsAllowedThroughASingleCategory(): void
-    {
-        $tool = $this->toolFor('content.articles.create');
-
-        self::assertFalse($tool->isAuthorised($this->user(['core.manage'])));
-        self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.create'])));
-        self::assertTrue($tool->isAuthorised($this->user(['core.manage'], [13])));
-    }
-
-    public function testEditingNeedsTheEditActionOrEditOwn(): void
-    {
-        $tool = $this->toolFor('content.articles.update');
-
-        self::assertFalse($tool->isAuthorised($this->user(['core.manage'])));
-        self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.edit'])));
-        self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.edit.own'])));
-    }
-
-    public function testAToolOfASharedControllerIsOfferedWhenOneOfItsComponentsIsAllowed(): void
-    {
-        $routes    = [
+        $operations = (new OperationCompiler())->compile(CategoriesController::class, [
             new Route(['GET'], 'v1/content/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_content']),
             new Route(['GET'], 'v1/contacts/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_contact']),
-        ];
-        $operation = (new OperationCompiler())->compile(CategoriesController::class, 'com_categories', $routes)[0];
-        $tool      = new WebserviceTool($operation, $this->dispatcherReturning(new OperationResult(200, [])));
+        ]);
 
+        return [(new ContextMerger())->merge($operations)[0], ...$operations];
+    }
+
+    public function testEveryToolIsOfferedWhateverTheUserMayDo(): void
+    {
+        // A client reads the list once, and permissions on single records cannot be known here.
+        foreach ($this->articleOperations() as $verb => $operation) {
+            self::assertTrue($this->toolFor($operation, null, false)->isAuthorised($this->user([])), $verb);
+        }
+    }
+
+    public function testACallNeedsAccessToTheComponent(): void
+    {
+        $arguments = ['list' => [], 'get' => ['id' => 7], 'create' => ['title' => 'New'], 'update' => ['id' => 7], 'delete' => ['id' => 7]];
+        $user      = $this->user(['core.create', 'core.edit', 'core.delete']);
+
+        foreach ($this->articleOperations() as $verb => $operation) {
+            $result = $this->toolFor($operation, $user, false)->execute($arguments[$verb]);
+
+            self::assertTrue($result->isError(), $verb);
+            self::assertStringContainsString('you may not manage com_content', $result->getContent()[0]->text, $verb);
+        }
+    }
+
+    public function testACallWithoutAUserIsRefused(): void
+    {
+        self::assertTrue($this->toolFor($this->articleOperations()['list'], null, false)->execute([])->isError());
+    }
+
+    public function testFurtherPermissionsAreLeftToTheWebService(): void
+    {
+        // The web service knows the record and what the user may do with it; the tool only asks for the component.
+        $user = $this->user(['core.manage']);
+
+        self::assertFalse($this->toolFor($this->articleOperations()['delete'], $user, true)->execute(['id' => 7])->isError());
+        self::assertFalse($this->toolFor($this->articleOperations()['update'], $user, true)->execute(['id' => 7])->isError());
+    }
+
+    public function testASharedControllerIsCheckedForTheComponentTheCallNames(): void
+    {
+        [$merged] = $this->categoryLists();
         // The helper grants actions on com_content only; the routes also mount the controller for com_contact.
-        self::assertTrue($tool->isAuthorised($this->user(['core.manage'])));
-        self::assertFalse($tool->isAuthorised($this->user([])));
+        $user = $this->user(['core.manage']);
+
+        self::assertFalse($this->toolFor($merged, $user, true)->execute(['extension' => 'com_content'])->isError());
+
+        $result = $this->toolFor($merged, $user, false)->execute(['extension' => 'com_contact']);
+
+        self::assertTrue($result->isError());
+        self::assertStringContainsString('you may not manage com_contact', $result->getContent()[0]->text);
+    }
+
+    public function testAnOperationOfOneContextIsCheckedForTheComponentOfItsRoute(): void
+    {
+        [, $content, $contact] = $this->categoryLists();
+        $user                  = $this->user(['core.manage']);
+
+        self::assertFalse($this->toolFor($content, $user, true)->execute([])->isError());
+        self::assertTrue($this->toolFor($contact, $user, false)->execute([])->isError());
     }
 }

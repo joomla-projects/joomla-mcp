@@ -6,6 +6,7 @@ use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
+use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 
 final class ComponentApiDispatcherTest extends TestCase
@@ -15,7 +16,7 @@ final class ComponentApiDispatcherTest extends TestCase
      */
     private function sourceFor(int $operationIndex, OperationInput $input): array
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class, 'com_content')[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
         $method    = new \ReflectionMethod(WebserviceDispatcher::class, 'requestSource');
 
         return $method->invoke(
