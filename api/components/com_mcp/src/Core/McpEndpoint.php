@@ -28,6 +28,7 @@ use Joomla\CMS\User\CurrentUserTrait;
 use Joomla\CMS\User\User;
 use Joomla\Component\MCP\Api\Auth\AuthServiceInterface;
 use Joomla\Component\MCP\Api\Exception\AbilityNotFoundException;
+use Joomla\Registry\Registry;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\Stream;
@@ -120,20 +121,25 @@ class McpEndpoint
 
             $this->logger->debug("MCP: Token received");
 
-            $tokenInfo = $this->authService->validateToken($token);
+            $clientConnection = $this->authService->validateToken($token);
 
-            if ($tokenInfo === null) {
+            if ($clientConnection === null) {
                 $this->logger->error("MCP: Token validation failed");
 
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }
 
-            $this->logger->info("MCP: Token validation successful for user: " . $tokenInfo->userid);
-            $user = new User($tokenInfo->userid);
+            $this->logger->info(\sprintf(
+                'MCP: Authenticated as client %d (%s), acting as user %d',
+                $clientConnection->id,
+                $clientConnection->name,
+                $clientConnection->userId,
+            ));
+            $user = new User($clientConnection->userId);
 
             // A token outlives changes to its user, so a deleted or blocked user must not get in with it.
             if (!$user->id || $user->block) {
-                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $tokenInfo->userid);
+                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $clientConnection->userId);
 
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }
@@ -145,7 +151,7 @@ class McpEndpoint
             $server = new Server($this->config['server_name'] ?? 'Joomla MCP Server');
 
             // Register handlers
-            $this->registerAbilities($server, $this->abilityRegistry->forUser($user));
+            $this->registerAbilities($server, $this->abilityRegistry->forUser($user), $clientConnection->params);
 
             /**
              * Clients of the handshake era send a session id, but nothing is kept between requests:
@@ -220,22 +226,27 @@ class McpEndpoint
      *
      * @param Server          $server          Server instance
      * @param AbilityRegistry $abilityRegistry Ability registry
+     * @param Registry        $clientParams    Client parameters
      *
      * @return  void
      *
      * @since   __DEPLOY_VERSION__
      */
-    private function registerAbilities(Server $server, AbilityRegistry $abilityRegistry): void
+    private function registerAbilities(Server $server, AbilityRegistry $abilityRegistry, Registry $clientParams = new Registry()): void
     {
         // Register tool/list handler
-        $server->registerHandler('tools/list', function () use ($abilityRegistry) {
-            return $this->toListToolsResult($abilityRegistry->getTools());
+        $server->registerHandler('tools/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListToolsResult($abilityRegistry->getTools(), $clientParams);
         });
 
         // Register tool/call handler
-        $server->registerHandler('tools/call', function ($params) use ($abilityRegistry) {
+        $server->registerHandler('tools/call', function ($params) use ($abilityRegistry, $clientParams) {
             $toolName  = $params->name;
             $arguments = $params->arguments;
+
+            if (!$this->allowsTool($toolName, $clientParams)) {
+                throw McpServerException::unknownTool($toolName);
+            }
 
             try {
                 $tool = $abilityRegistry->getTool($toolName);
@@ -385,18 +396,67 @@ class McpEndpoint
     /**
      * Convert registered tools to the SDK wire format
      *
-     * @param ToolInterface[] $tools The registered tools
+     * @param ToolInterface[] $tools        The registered tools
+     * @param Registry        $clientParams Client parameters
      *
      * @return  ListToolsResult
      *
      * @since   __DEPLOY_VERSION__
      */
-    private function toListToolsResult(array $tools): ListToolsResult
+    private function toListToolsResult(array $tools, Registry $clientParams = new Registry()): ListToolsResult
     {
-        // Spread the entire schema (description, inputSchema, annotations)
-        $definitions = array_map(static fn ($tool) => ['name' => $tool->getName(), ...$tool->getSchema()], $tools);
+        $definitions = [];
+
+        foreach ($tools as $tool) {
+            if (!$this->allowsTool($tool->getName(), $clientParams)) {
+                continue;
+            }
+
+            $definition = [
+                // Spread the entire schema (description, inputSchema, annotations)
+                ...$tool->getSchema(),
+                'name' => $tool->getName(),
+            ];
+
+            if ($clientParams->get('exclude_descriptions', false)) {
+                unset($definition['description']);
+            }
+
+            $definitions[] = $definition;
+        }
 
         return ListToolsResult::fromResponseData(['tools' => $this->validDefinitions(Tool::class, $definitions)]);
+    }
+
+    /**
+     * Check whether a client may discover or execute a tool.
+     *
+     * @param string   $name         The registered tool name
+     * @param Registry $clientParams Client parameters
+     *
+     * @return  boolean
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function allowsTool(string $name, Registry $clientParams): bool
+    {
+        // Clients without saved settings retain their existing access.
+        $mode  = $clientParams->get('tools_mode', 'exclude');
+        $tools = $clientParams->get('tools', []);
+
+        if (!\in_array($mode, ['include', 'exclude'], true) || !\is_array($tools) || !array_is_list($tools)) {
+            return false;
+        }
+
+        foreach ($tools as $tool) {
+            if (!\is_string($tool) || $tool === '') {
+                return false;
+            }
+        }
+
+        $selected = \in_array($name, $tools, true);
+
+        return $mode === 'include' ? $selected : !$selected;
     }
 
     /**
