@@ -41,7 +41,6 @@ class StaticTokenAuthService implements AuthServiceInterface
      *
      * @param string|null $token Access token
      * @return ClientConnection|null  The client the token belongs to. Null if the token is invalid or expired.
-     * @throws \DateMalformedStringException
      */
     public function validateToken(?string $token): ?ClientConnection
     {
@@ -55,6 +54,6 @@ class StaticTokenAuthService implements AuthServiceInterface
             return null;
         }
 
-        return ClientConnection::fromArray($record);
+        return ClientConnection::fromRecord($record);
     }
 }
