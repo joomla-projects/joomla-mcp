@@ -40,21 +40,21 @@ class StaticTokenAuthService implements AuthServiceInterface
      * Validate an access token
      *
      * @param string|null $token Access token
-     * @return TokenInfo|null  The token information. Null if the token is invalid or expired.
+     * @return ClientConnection|null  The client the token belongs to. Null if the token is invalid or expired.
      * @throws \DateMalformedStringException
      */
-    public function validateToken(?string $token): ?TokenInfo
+    public function validateToken(?string $token): ?ClientConnection
     {
         if ($token === null) {
             return null;
         }
 
-        $tokenInfo = $this->tokenModel->getByToken($token);
+        $record = $this->tokenModel->getByToken($token);
 
-        if ($tokenInfo === null) {
+        if ($record === null) {
             return null;
         }
 
-        return TokenInfo::fromArray($tokenInfo);
+        return ClientConnection::fromArray($record);
     }
 }

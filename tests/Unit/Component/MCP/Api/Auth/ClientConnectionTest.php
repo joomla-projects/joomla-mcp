@@ -10,7 +10,7 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Api\Auth;
 
-use Joomla\Component\MCP\Api\Auth\TokenInfo;
+use Joomla\Component\MCP\Api\Auth\ClientConnection;
 use Joomla\Registry\Registry;
 use Joomla\Tests\Unit\UnitTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @since  __DEPLOY_VERSION__
  */
-class TokenInfoTest extends UnitTestCase
+class ClientConnectionTest extends UnitTestCase
 {
     /**
      * Client settings are carried from the database into the endpoint.
@@ -32,12 +32,12 @@ class TokenInfoTest extends UnitTestCase
     public function testClientParametersAreLoadedFromDatabaseJson(): void
     {
         $params = ['tools_mode' => 'include', 'tools' => ['thirdparty.read'], 'exclude_descriptions' => 1, 'custom' => 'retained'];
-        $token  = TokenInfo::fromArray(['user_id' => 42, 'params' => json_encode($params)]);
+        $client = ClientConnection::fromArray(['user_id' => 42, 'params' => json_encode($params)]);
 
-        $this->assertSame(42, $token->userid);
-        $this->assertInstanceOf(Registry::class, $token->params);
-        $this->assertSame($params, $token->params->toArray());
-        $this->assertSame('include', $token->params->get('tools_mode'));
+        $this->assertSame(42, $client->userid);
+        $this->assertInstanceOf(Registry::class, $client->params);
+        $this->assertSame($params, $client->params->toArray());
+        $this->assertSame('include', $client->params->get('tools_mode'));
     }
 
     /**
@@ -52,11 +52,11 @@ class TokenInfoTest extends UnitTestCase
     #[DataProvider('legacyRows')]
     public function testLegacyParametersRemainEmpty(array $data): void
     {
-        $this->assertSame([], TokenInfo::fromArray($data)->params->toArray());
+        $this->assertSame([], ClientConnection::fromArray($data)->params->toArray());
     }
 
     /**
-     * Each token owns its client settings, including before database loading.
+     * Each client connection owns its settings, including before database loading.
      *
      * @return  void
      *
@@ -64,8 +64,8 @@ class TokenInfoTest extends UnitTestCase
      */
     public function testDefaultParametersAreIndependentRegistries(): void
     {
-        $first  = new TokenInfo();
-        $second = new TokenInfo();
+        $first  = new ClientConnection();
+        $second = new ClientConnection();
         $first->params->set('tools_mode', 'include');
 
         $this->assertNotSame($first->params, $second->params);

@@ -121,20 +121,20 @@ class McpEndpoint
 
             $this->logger->debug("MCP: Token received");
 
-            $tokenInfo = $this->authService->validateToken($token);
+            $clientConnection = $this->authService->validateToken($token);
 
-            if ($tokenInfo === null) {
+            if ($clientConnection === null) {
                 $this->logger->error("MCP: Token validation failed");
 
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }
 
-            $this->logger->info("MCP: Token validation successful for user: " . $tokenInfo->userid);
-            $user = new User($tokenInfo->userid);
+            $this->logger->info("MCP: Token validation successful for user: " . $clientConnection->userid);
+            $user = new User($clientConnection->userid);
 
             // A token outlives changes to its user, so a deleted or blocked user must not get in with it.
             if (!$user->id || $user->block) {
-                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $tokenInfo->userid);
+                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $clientConnection->userid);
 
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }
@@ -146,7 +146,7 @@ class McpEndpoint
             $server = new Server($this->config['server_name'] ?? 'Joomla MCP Server');
 
             // Register handlers
-            $this->registerAbilities($server, $this->abilityRegistry->forUser($user), $tokenInfo->params);
+            $this->registerAbilities($server, $this->abilityRegistry->forUser($user), $clientConnection->params);
 
             /**
              * Clients of the handshake era send a session id, but nothing is kept between requests:
