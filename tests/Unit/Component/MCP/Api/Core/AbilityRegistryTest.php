@@ -13,8 +13,8 @@ namespace Joomla\Tests\Unit\Component\MCP\Api\Core;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
 use Joomla\CMS\User\User;
-use Joomla\Component\MCP\Api\Exception\AbilityNotFoundException;
 use Joomla\Component\MCP\Api\Core\AbilityRegistry;
+use Joomla\Component\MCP\Api\Exception\AbilityNotFoundException;
 use Joomla\Tests\Unit\UnitTestCase;
 use Psr\Log\LoggerInterface;
 

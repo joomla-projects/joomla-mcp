@@ -78,8 +78,8 @@ final class WebserviceTool implements ToolInterface
             null          => true,
             'core.create' => $user->authorise($action, $component)
                 || $user->getAuthorisedCategories($component, $action) !== [],
-            'core.edit'   => $user->authorise($action, $component) || $user->authorise('core.edit.own', $component),
-            default       => $user->authorise($action, $component),
+            'core.edit' => $user->authorise($action, $component) || $user->authorise('core.edit.own', $component),
+            default     => $user->authorise($action, $component),
         };
     }
 
@@ -146,7 +146,7 @@ final class WebserviceTool implements ToolInterface
                     'additionalProperties' => true,
                 ],
             ],
-            'required'   => ['items'],
+            'required' => ['items'],
         ];
     }
 
