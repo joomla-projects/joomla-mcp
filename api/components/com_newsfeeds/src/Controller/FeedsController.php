@@ -11,6 +11,8 @@
 namespace Joomla\Component\Newsfeeds\Api\Controller;
 
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\Component\Newsfeeds\Api\Definition\Resource\Newsfeed;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -21,6 +23,7 @@ use Joomla\CMS\MVC\Controller\ApiController;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(resourceClass: Newsfeed::class)]
 class FeedsController extends ApiController
 {
     /**
