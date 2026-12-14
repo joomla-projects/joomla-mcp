@@ -130,7 +130,7 @@ class McpEndpoint
             }
 
             $this->logger->info("MCP: Token validation successful for user: " . $tokenInfo->userid);
-            $user = $this->loadUser($tokenInfo->userid);
+            $user = new User($tokenInfo->userid);
 
             // A token outlives changes to its user, so a deleted or blocked user must not get in with it.
             if (!$user->id || $user->block) {
@@ -214,20 +214,6 @@ class McpEndpoint
         } catch (\Throwable) {
             return false;
         }
-    }
-
-    /**
-     * Load the user a token belongs to.
-     *
-     * @param integer $id The user id stored with the token
-     *
-     * @return  User
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    protected function loadUser(int $id): User
-    {
-        return new User($id);
     }
 
     /**
