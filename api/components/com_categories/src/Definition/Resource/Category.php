@@ -14,10 +14,10 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
 use Joomla\CMS\WebService\Operation\OperationType;
-use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
