@@ -8,7 +8,7 @@
  * @license     GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace Joomla\Component\MCP\Administrator\View\Mcps;
+namespace Joomla\Component\MCP\Administrator\View\Clients;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -44,7 +44,7 @@ class HtmlView extends ListView
             $config['option'] = 'com_mcp';
         }
 
-        $config['toolbar_title']  = 'COM_MCP_MANAGER_MCPS';
+        $config['toolbar_title']  = 'COM_MCP_MANAGER_CLIENTS';
         $config['toolbar_icon']   = 'cog mcp';
         $config['supports_batch'] = false;
 

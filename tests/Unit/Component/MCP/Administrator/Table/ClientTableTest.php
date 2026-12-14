@@ -10,7 +10,7 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Administrator\Table;
 
-use Joomla\Component\MCP\Administrator\Table\McpTable;
+use Joomla\Component\MCP\Administrator\Table\ClientTable;
 use Joomla\Event\Dispatcher;
 use Joomla\Registry\Registry;
 use Joomla\Tests\Unit\UnitTestCase;
@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @since  __DEPLOY_VERSION__
  */
-class McpTableTest extends UnitTestCase
+class ClientTableTest extends UnitTestCase
 {
     /**
      * Table::bind() accepts an object as well as an array.
@@ -115,13 +115,13 @@ class McpTableTest extends UnitTestCase
     /**
      * Exercise the real bind method without querying the table schema.
      *
-     * @return  McpTable
+     * @return  ClientTable
      *
      * @since   __DEPLOY_VERSION__
      */
-    private function createTable(): McpTable
+    private function createTable(): ClientTable
     {
-        $table = (new \ReflectionClass(McpTable::class))->newInstanceWithoutConstructor();
+        $table = (new \ReflectionClass(ClientTable::class))->newInstanceWithoutConstructor();
         $table->setDispatcher(new Dispatcher());
 
         return $table;

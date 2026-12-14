@@ -12,7 +12,7 @@ namespace Joomla\Tests\Unit\Component\MCP\Administrator\Model;
 
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\User\User;
-use Joomla\Component\MCP\Administrator\Model\McpModel;
+use Joomla\Component\MCP\Administrator\Model\ClientModel;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Tests\Unit\UnitTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @since  __DEPLOY_VERSION__
  */
-class McpModelTest extends UnitTestCase
+class ClientModelTest extends UnitTestCase
 {
     /**
      * New clients start restricted while existing clients retain their current selection mode.
@@ -37,12 +37,12 @@ class McpModelTest extends UnitTestCase
     #[DataProvider('clientSettings')]
     public function testFormSelectsTheAppropriateMode(array $data, string $expected): void
     {
-        $form = new Form('com_mcp.mcp', ['control' => 'jform']);
+        $form = new Form('com_mcp.client', ['control' => 'jform']);
         $form->setDatabase($this->createStub(DatabaseInterface::class));
         $form->setCurrentUser(new User());
-        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/mcp.xml');
+        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/client.xml');
         $form->bind($data);
-        $model = $this->getMockBuilder(McpModel::class)->disableOriginalConstructor()->onlyMethods(['loadForm'])->getMock();
+        $model = $this->getMockBuilder(ClientModel::class)->disableOriginalConstructor()->onlyMethods(['loadForm'])->getMock();
         $model->expects($this->once())->method('loadForm')->willReturn($form);
 
         $this->assertSame($expected, $model->getForm()->getField('tools_mode', 'params')->value);
@@ -57,12 +57,12 @@ class McpModelTest extends UnitTestCase
      */
     public function testEachKindOfAbilityKeepsItsOwnMode(): void
     {
-        $form = new Form('com_mcp.mcp', ['control' => 'jform']);
+        $form = new Form('com_mcp.client', ['control' => 'jform']);
         $form->setDatabase($this->createStub(DatabaseInterface::class));
         $form->setCurrentUser(new User());
-        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/mcp.xml');
+        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/client.xml');
         $form->bind(['id' => 12, 'params' => ['tools_mode' => 'include', 'tools' => [], 'prompts_mode' => 'include']]);
-        $model = $this->getMockBuilder(McpModel::class)->disableOriginalConstructor()->onlyMethods(['loadForm'])->getMock();
+        $model = $this->getMockBuilder(ClientModel::class)->disableOriginalConstructor()->onlyMethods(['loadForm'])->getMock();
         $model->expects($this->once())->method('loadForm')->willReturn($form);
 
         $form = $model->getForm();

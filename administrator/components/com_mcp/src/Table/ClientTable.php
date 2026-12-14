@@ -20,7 +20,7 @@ use Joomla\Registry\Registry;
  *
  * @since  __DEPLOY_VERSION__
  */
-class McpTable extends Table implements VersionableTableInterface
+class ClientTable extends Table implements VersionableTableInterface
 {
     use \Joomla\CMS\Tag\TaggableTableTrait;
 

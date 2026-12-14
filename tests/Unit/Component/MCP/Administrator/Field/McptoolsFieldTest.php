@@ -263,10 +263,10 @@ class McptoolsFieldTest extends UnitTestCase
      */
     private function createForm(): Form
     {
-        $form = new Form('com_mcp.mcp', ['control' => 'jform']);
+        $form = new Form('com_mcp.client', ['control' => 'jform']);
         $form->setDatabase($this->createStub(DatabaseInterface::class));
         $form->setCurrentUser(new User());
-        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/mcp.xml');
+        $form->loadFile(JPATH_ADMINISTRATOR . '/components/com_mcp/forms/client.xml');
 
         return $form;
     }
