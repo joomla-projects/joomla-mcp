@@ -79,6 +79,7 @@ final class WebserviceTool implements ToolInterface
             'core.create' => $user->authorise($action, $component)
                 || $user->getAuthorisedCategories($component, $action) !== [],
             'core.edit' => $user->authorise($action, $component) || $user->authorise('core.edit.own', $component),
+            // core.delete, and any action a later operation type brings along.
             default     => $user->authorise($action, $component),
         };
     }
