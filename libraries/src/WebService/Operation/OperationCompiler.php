@@ -29,7 +29,8 @@ final class OperationCompiler
     /**
      * @param class-string $controllerClass
      * @param string       $component       The component the controller belongs to, such as com_content.
-     * @param Route[]      $routes          The registered API routes; they supply the values of a declared context.
+     * @param Route[]      $routes          The registered API routes; they decide which operations exist and supply the
+     *                                      values of a declared context.
      *
      * @return list<OperationDefinition>
      *
@@ -163,6 +164,8 @@ final class OperationCompiler
             ),
         ];
 
+        $operations = $this->routedOperations($operations, $routes, $component, $controller);
+
         $context = [];
 
         foreach ($configuration->context as $parameter) {
@@ -180,6 +183,40 @@ final class OperationCompiler
             fn (OperationDefinition $operation) => $this->withContext($operation, $context),
             $operations,
         );
+    }
+
+    /**
+     * Keeps the operations a route leads to. A controller inherits every task of the API controller, but only the
+     * routed ones are part of the API: plugins, for one, can be listed, read and changed, not created or deleted.
+     * Without any route to the controller there is nothing to compare with, and all operations are kept.
+     *
+     * @param OperationDefinition[] $operations
+     * @param Route[]               $routes
+     *
+     * @return OperationDefinition[]
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function routedOperations(array $operations, array $routes, string $component, string $controller): array
+    {
+        $tasks = [];
+
+        foreach ($routes as $route) {
+            $target = explode('.', (string) $route->getController(), 2);
+
+            if (($route->getDefaults()['component'] ?? null) === $component && $target[0] === $controller) {
+                $tasks[] = $target[1] ?? '';
+            }
+        }
+
+        if ($tasks === []) {
+            return $operations;
+        }
+
+        return array_values(array_filter(
+            $operations,
+            static fn (OperationDefinition $operation) => \in_array($operation->task, $tasks, true),
+        ));
     }
 
     /**

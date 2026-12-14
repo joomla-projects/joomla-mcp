@@ -70,6 +70,19 @@ final class WebserviceToolProviderTest extends TestCase
     }
 
     /**
+     * The routes of a complete resource, as ApiRouter::createCRUDRoutes() registers them.
+     *
+     * @return Route[]
+     */
+    private function crudRoutes(string $controller, array $defaults): array
+    {
+        return array_map(
+            fn (string $task) => $this->route($controller . '.' . $task, $defaults),
+            ['displayList', 'displayItem', 'add', 'edit', 'delete'],
+        );
+    }
+
+    /**
      * @param list<Route> $routes
      *
      * @return list<string>
@@ -110,9 +123,8 @@ final class WebserviceToolProviderTest extends TestCase
     public function testItOffersTheControllersTheRoutesLeadTo(): void
     {
         $names = $this->toolNames([
-            $this->route('articles.displayList', ['component' => 'com_content']),
-            $this->route('articles.displayItem', ['component' => 'com_content']),
-            $this->route('categories.displayList', ['component' => 'com_categories', 'extension' => 'com_content']),
+            ...$this->crudRoutes('articles', ['component' => 'com_content']),
+            ...$this->crudRoutes('categories', ['component' => 'com_categories', 'extension' => 'com_content']),
         ]);
 
         self::assertCount(10, $names);
@@ -120,9 +132,19 @@ final class WebserviceToolProviderTest extends TestCase
         self::assertContains('categories.categories.delete', $names);
     }
 
+    public function testOnlyTheRoutedTasksOfAControllerAreOffered(): void
+    {
+        $names = $this->toolNames([
+            $this->route('articles.displayList', ['component' => 'com_content']),
+            $this->route('articles.edit', ['component' => 'com_content']),
+        ]);
+
+        self::assertSame(['content.articles.list', 'content.articles.update'], $names);
+    }
+
     public function testAControllerNoRouteLeadsToIsNotOffered(): void
     {
-        $names = $this->toolNames([$this->route('articles.displayList', ['component' => 'com_content'])]);
+        $names = $this->toolNames($this->crudRoutes('articles', ['component' => 'com_content']));
 
         self::assertCount(5, $names);
         self::assertNotContains('categories.categories.list', $names);
@@ -133,8 +155,8 @@ final class WebserviceToolProviderTest extends TestCase
         $this->enable(['com_categories']);
 
         $names = $this->toolNames([
-            $this->route('articles.displayList', ['component' => 'com_content']),
-            $this->route('categories.displayList', ['component' => 'com_categories', 'extension' => 'com_content']),
+            ...$this->crudRoutes('articles', ['component' => 'com_content']),
+            ...$this->crudRoutes('categories', ['component' => 'com_categories', 'extension' => 'com_content']),
         ]);
 
         self::assertSame(
@@ -162,7 +184,7 @@ final class WebserviceToolProviderTest extends TestCase
         $names = $this->toolNames(
             [
                 $this->route('orphans.displayList', ['component' => 'com_broken']),
-                $this->route('articles.displayList', ['component' => 'com_content']),
+                ...$this->crudRoutes('articles', ['component' => 'com_content']),
             ],
             $logger,
         );

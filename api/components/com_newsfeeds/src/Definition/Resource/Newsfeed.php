@@ -103,11 +103,11 @@ final class Newsfeed extends BaseResource
     #[Hidden([OperationType::LIST])]
     public int $rtl = 0;
 
-    // The following five have no default in the database, so a new news feed has to name them. The objects must not be empty.
-    #[Description('The description of the news feed, as HTML. May be empty.')]
+    // The three objects have no default in the database, and the API drops an empty one, so a new news feed has to
+    // name each with at least one property.
+    #[Description('The description of the news feed, as HTML.')]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
-    public string $description;
+    public string $description = '';
 
     #[Description(
         'The tags of the news feed. Write a list of tag identifiers. Reading returns an object that maps each tag'
@@ -141,10 +141,9 @@ final class Newsfeed extends BaseResource
     #[Required([OperationType::CREATE])]
     public array|object $metadata;
 
-    #[Description('The meta description conveyed in the description meta tag. May be empty.')]
+    #[Description('The meta description conveyed in the description meta tag.')]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
-    public string $metadesc;
+    public string $metadesc = '';
 
     #[Description('The meta keywords, as a comma separated list.')]
     #[Hidden([OperationType::LIST])]

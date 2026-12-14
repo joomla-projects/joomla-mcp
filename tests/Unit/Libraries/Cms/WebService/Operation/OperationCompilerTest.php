@@ -93,6 +93,9 @@ final class OperationCompilerTest extends TestCase
         return [
             new Route(['GET'], 'v1/content/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_content', 'public' => false]),
             new Route(['POST'], 'v1/content/categories', 'categories.add', [], ['component' => 'com_categories', 'extension' => 'com_content']),
+            new Route(['GET'], 'v1/content/categories/:id', 'categories.displayItem', ['id' => '(\d+)'], ['component' => 'com_categories', 'extension' => 'com_content']),
+            new Route(['PATCH'], 'v1/content/categories/:id', 'categories.edit', ['id' => '(\d+)'], ['component' => 'com_categories', 'extension' => 'com_content']),
+            new Route(['DELETE'], 'v1/content/categories/:id', 'categories.delete', ['id' => '(\d+)'], ['component' => 'com_categories', 'extension' => 'com_content']),
             new Route(['GET'], 'v1/contacts/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_contact']),
             // A third-party plugin mounts the controller for its own component.
             new Route(['GET'], 'v1/shop/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_shop']),
@@ -180,6 +183,33 @@ final class OperationCompilerTest extends TestCase
 
         self::assertSame('news.articles.list', $operations[0]->operationId);
         self::assertSame('com_news', $operations[0]->acl['component']);
+    }
+
+    public function testOnlyRoutedOperationsAreCompiled(): void
+    {
+        $defaults = ['component' => 'com_content'];
+        $routes   = [
+            new Route(['GET'], 'v1/content/articles', 'articles.displayList', [], $defaults),
+            new Route(['GET'], 'v1/content/articles/:id', 'articles.displayItem', ['id' => '(\d+)'], $defaults),
+            new Route(['PATCH'], 'v1/content/articles/:id', 'articles.edit', ['id' => '(\d+)'], $defaults),
+            // Routes to another controller or component say nothing about this one.
+            new Route(['POST'], 'v1/content/categories', 'categories.add', [], $defaults),
+            new Route(['DELETE'], 'v1/news/articles/:id', 'articles.delete', ['id' => '(\d+)'], ['component' => 'com_news']),
+        ];
+
+        $operations = (new OperationCompiler())->compile(ArticlesController::class, 'com_content', $routes);
+
+        self::assertSame(
+            ['content.articles.list', 'content.articles.get', 'content.articles.update'],
+            array_map(static fn ($operation) => $operation->operationId, $operations),
+        );
+    }
+
+    public function testWithoutRoutesToTheControllerEveryOperationIsCompiled(): void
+    {
+        $routes = [new Route(['GET'], 'v1/tags', 'tags.displayList', [], ['component' => 'com_tags'])];
+
+        self::assertCount(5, (new OperationCompiler())->compile(ArticlesController::class, 'com_content', $routes));
     }
 
     public function testAPasswordIsAcceptedButNeverReported(): void
