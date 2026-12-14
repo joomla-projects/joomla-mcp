@@ -72,14 +72,14 @@ final class OperationCompiler
                 continue;
             }
 
-            $context = $this->routeContext($route, $configuration->context);
+            $context = $this->getRouteContext($route, $configuration->context);
 
             // A route that does not say which context it serves cannot reach the records of the controller.
             if ($context === null) {
                 continue;
             }
 
-            $operation = $this->operation($task, $route, $context, $convention, $configuration);
+            $operation = $this->createOperation($task, $route, $context, $convention, $configuration);
 
             $operations[$operation->operationId] ??= $operation;
         }
@@ -95,7 +95,7 @@ final class OperationCompiler
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function operation(
+    private function createOperation(
         ResourceTask $task,
         Route $route,
         array $context,
@@ -105,18 +105,18 @@ final class OperationCompiler
         $resourceClass   = $convention['resourceClass'];
         $resource        = $convention['resource'];
         $collection      = $convention['collection'];
-        $name            = $convention['operationPrefix'] . '.' . $task->verb();
-        $pathParameters  = $this->pathParameters($route);
+        $name            = $convention['operationPrefix'] . '.' . $task->getVerb();
+        $pathParameters  = $this->getPathParameters($route);
         $pathSchemas     = array_map(static fn (array $parameter) => $parameter['schema'], $pathParameters);
-        $requestType     = $task->requestType();
-        $responseType    = $task->responseType();
+        $requestType     = $task->getRequestType();
+        $responseType    = $task->getResponseType();
         $bodySchema      = $requestType === null ? [] : $this->schemaFactory->create($resourceClass, $requestType);
         $queryParameters = [];
 
         $acl = ['component' => $convention['component']];
 
-        if ($task->aclAction() !== null) {
-            $acl['action'] = $task->aclAction();
+        if ($task->getAclAction() !== null) {
+            $acl['action'] = $task->getAclAction();
 
             // The permission can be granted for the single record the path names.
             if ($task !== ResourceTask::CREATE && \array_key_exists('id', $pathParameters)) {
@@ -145,7 +145,7 @@ final class OperationCompiler
                 // here for every resource rather than declared on each query DTO.
                 $querySchema     = $this->withPagination($querySchema);
                 $queryParameters = $this->queryParameters($querySchema);
-                $inputSchema     = $this->withPathParameters($pathSchemas, $querySchema);
+                $inputSchema     = $this->addPathParameters($pathSchemas, $querySchema);
                 $outputSchema    = ['type' => 'array', 'items' => $this->schemaFactory->create($resourceClass, $responseType)];
                 $title           = 'List ' . $collection;
                 $description     = 'Returns a filtered list of ' . $collection . '.';
@@ -173,7 +173,7 @@ final class OperationCompiler
         }
 
         return new OperationDefinition(
-            operationId: $this->operationId($name, $context),
+            operationId: $this->createOperationId($name, $context),
             name: $name,
             method: $route->getMethods()[0] ?? 'GET',
             path: $route->getPattern(),
@@ -181,7 +181,7 @@ final class OperationCompiler
             task: $task->value,
             title: $title,
             description: $description,
-            inputSchema: $inputSchema ?? $this->withPathParameters($pathSchemas, $bodySchema),
+            inputSchema: $inputSchema ?? $this->addPathParameters($pathSchemas, $bodySchema),
             outputSchema: $outputSchema
                 ?? ($responseType === null ? null : $this->schemaFactory->create($resourceClass, $responseType)),
             requestBodySchema: $bodySchema,
@@ -192,7 +192,7 @@ final class OperationCompiler
             contextParameters: $contextParameters,
             exposeToMcp: $configuration->exposeToMcp,
             public: (bool) ($route->getDefaults()['public'] ?? false),
-            successStatus: $task->successStatus(),
+            successStatus: $task->getSuccessStatus(),
             tags: [ucfirst($collection)],
             resourceClass: $responseType === null ? null : $resourceClass,
             responseType: $responseType,
@@ -207,7 +207,7 @@ final class OperationCompiler
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function operationId(string $name, array $context): string
+    private function createOperationId(string $name, array $context): string
     {
         foreach ($context as $value) {
             $name .= '.' . preg_replace('/[^A-Za-z0-9_]+/', '_', (string) $value);
@@ -228,7 +228,7 @@ final class OperationCompiler
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function routeContext(Route $route, array $parameters): ?array
+    private function getRouteContext(Route $route, array $parameters): ?array
     {
         $defaults = $route->getDefaults();
         $context  = [];
@@ -251,7 +251,7 @@ final class OperationCompiler
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function pathParameters(Route $route): array
+    private function getPathParameters(Route $route): array
     {
         $parameters = [];
         $rules      = $route->getRules();
@@ -430,7 +430,7 @@ final class OperationCompiler
      *
      * @return array<string, mixed>
      */
-    private function withPathParameters(array $pathSchemas, array $schema = []): array
+    private function addPathParameters(array $pathSchemas, array $schema = []): array
     {
         if ($schema === []) {
             return $this->objectSchema($pathSchemas, array_keys($pathSchemas));

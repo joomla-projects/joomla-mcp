@@ -31,7 +31,7 @@ enum ResourceTask: string
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function verb(): string
+    public function getVerb(): string
     {
         return match ($this) {
             self::LIST   => 'list',
@@ -47,7 +47,7 @@ enum ResourceTask: string
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function aclAction(): ?string
+    public function getAclAction(): ?string
     {
         return match ($this) {
             self::CREATE => 'core.create',
@@ -62,7 +62,7 @@ enum ResourceTask: string
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function requestType(): ?OperationType
+    public function getRequestType(): ?OperationType
     {
         return match ($this) {
             self::CREATE => OperationType::CREATE,
@@ -76,7 +76,7 @@ enum ResourceTask: string
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function responseType(): ?OperationType
+    public function getResponseType(): ?OperationType
     {
         return match ($this) {
             self::LIST   => OperationType::LIST,
@@ -90,7 +90,7 @@ enum ResourceTask: string
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function successStatus(): int
+    public function getSuccessStatus(): int
     {
         return match ($this) {
             self::CREATE => 201,

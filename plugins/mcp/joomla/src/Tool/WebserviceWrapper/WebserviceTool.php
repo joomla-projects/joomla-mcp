@@ -52,7 +52,7 @@ final class WebserviceTool implements ToolInterface
             'title'       => $this->operation->title,
             'description' => $this->operation->description,
             'inputSchema' => $this->operation->inputSchema,
-            'annotations' => $this->annotations(),
+            'annotations' => $this->getAnnotations(),
         ];
 
         if ($this->operation->outputSchema !== null) {
@@ -77,7 +77,7 @@ final class WebserviceTool implements ToolInterface
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function annotations(): array
+    private function getAnnotations(): array
     {
         $method = $this->operation->method;
 
@@ -110,7 +110,7 @@ final class WebserviceTool implements ToolInterface
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function deniedComponent(OperationInput $input): ?string
+    private function findDeniedComponent(OperationInput $input): ?string
     {
         $components = [];
 
@@ -141,7 +141,7 @@ final class WebserviceTool implements ToolInterface
     {
         try {
             $input  = $this->argumentMapper->map($this->operation, $params);
-            $denied = $this->deniedComponent($input);
+            $denied = $this->findDeniedComponent($input);
 
             if ($denied !== null) {
                 return ToolResult::error(
