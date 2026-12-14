@@ -11,7 +11,7 @@
 namespace Joomla\Component\Fields\Api\Dispatcher;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
-use Joomla\CMS\Application\ApiApplication;
+use Joomla\CMS\Application\ActiveRouteAwareInterface;
 use Joomla\CMS\Dispatcher\ApiDispatcher;
 use Joomla\Component\Fields\Administrator\Helper\FieldsHelper;
 use Joomla\Registry\Registry;
@@ -36,7 +36,7 @@ class Dispatcher extends ApiDispatcher
      */
     protected function checkAccess(): void
     {
-        $route = $this->app instanceof ApiApplication ? $this->app->getActiveRoute() : new Registry();
+        $route = ($this->app instanceof ActiveRouteAwareInterface ? $this->app->getActiveRoute() : null) ?? new Registry();
         $parts = FieldsHelper::extract($route->get('vars.context'));
 
         // extract() returns null for a missing or invalid context

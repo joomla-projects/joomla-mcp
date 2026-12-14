@@ -10,7 +10,7 @@
 namespace Joomla\CMS\Dispatcher;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
-use Joomla\CMS\Application\ApiApplication;
+use Joomla\CMS\Application\ActiveRouteAwareInterface;
 use Joomla\Registry\Registry;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -51,7 +51,7 @@ class ApiDispatcher extends ComponentDispatcher
      */
     protected function checkAccess(): void
     {
-        $route = $this->app instanceof ApiApplication ? $this->app->getActiveRoute() : new Registry();
+        $route = ($this->app instanceof ActiveRouteAwareInterface ? $this->app->getActiveRoute() : null) ?? new Registry();
 
         if ($route->get('vars.public') === true) {
             return;

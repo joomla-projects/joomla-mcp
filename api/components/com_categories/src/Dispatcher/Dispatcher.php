@@ -11,7 +11,7 @@
 namespace Joomla\Component\Categories\Api\Dispatcher;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
-use Joomla\CMS\Application\ApiApplication;
+use Joomla\CMS\Application\ActiveRouteAwareInterface;
 use Joomla\CMS\Dispatcher\ApiDispatcher;
 use Joomla\Registry\Registry;
 
@@ -35,7 +35,7 @@ class Dispatcher extends ApiDispatcher
      */
     protected function checkAccess(): void
     {
-        $route = $this->app instanceof ApiApplication ? $this->app->getActiveRoute() : new Registry();
+        $route = ($this->app instanceof ActiveRouteAwareInterface ? $this->app->getActiveRoute() : null) ?? new Registry();
 
         $extension = (string) $route->get('vars.extension', '');
         $parts     = explode('.', $extension);

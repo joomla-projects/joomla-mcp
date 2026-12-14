@@ -53,4 +53,37 @@ final class ComponentApiDispatcherTest extends TestCase
         self::assertSame('com_content', $source['option']);
         self::assertSame('jsonapi', $source['format']);
     }
+
+    public function testTheDispatchersAreToldTheRouteOfTheOperation(): void
+    {
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, 'com_content')[1];
+        $method    = new \ReflectionMethod(WebserviceDispatcher::class, 'createActiveRoute');
+        $route     = $method->invoke(
+            new WebserviceDispatcher(),
+            $operation,
+            new OperationInput(['id' => 7, 'extension' => 'com_contact'], [], []),
+            'com_categories',
+        );
+
+        // The dispatchers of the web services decide on access by these values.
+        self::assertSame('com_categories', $route->get('vars.component'));
+        self::assertSame('com_contact', $route->get('vars.extension'));
+        self::assertSame($operation->public, $route->get('vars.public'));
+        self::assertSame(7, $route->get('vars.id'));
+    }
+
+    public function testAPathValueCannotMakeARoutePublic(): void
+    {
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, 'com_content')[3];
+        $method    = new \ReflectionMethod(WebserviceDispatcher::class, 'createActiveRoute');
+        $route     = $method->invoke(
+            new WebserviceDispatcher(),
+            $operation,
+            new OperationInput(['id' => 7, 'public' => true, 'component' => 'com_other'], [], []),
+            'com_content',
+        );
+
+        self::assertFalse($route->get('vars.public'));
+        self::assertSame('com_content', $route->get('vars.component'));
+    }
 }

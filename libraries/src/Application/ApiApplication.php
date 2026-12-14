@@ -37,7 +37,7 @@ use Negotiation\Negotiator;
  *
  * @since  4.0.0
  */
-final class ApiApplication extends CMSApplication
+final class ApiApplication extends CMSApplication implements ActiveRouteAwareInterface
 {
     /**
      * Maps extension types to their
