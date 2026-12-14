@@ -68,9 +68,21 @@ final class WebserviceTool implements ToolInterface
      */
     public function isAuthorised(User $user): bool
     {
-        $component = $this->operation->acl['component'] ?? null;
+        // A controller that serves several components is offered when the user may use it for at least one of them.
+        $components = $this->operation->acl['contextComponents'] ?? [$this->operation->acl['component'] ?? null];
 
-        if ($component === null || !$user->authorise('core.manage', $component)) {
+        foreach ($components as $component) {
+            if ($component !== null && $this->isAuthorisedFor($user, $component)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isAuthorisedFor(User $user, string $component): bool
+    {
+        if (!$user->authorise('core.manage', $component)) {
             return false;
         }
 

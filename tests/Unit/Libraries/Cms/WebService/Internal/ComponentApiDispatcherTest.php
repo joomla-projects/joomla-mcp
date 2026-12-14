@@ -15,7 +15,7 @@ final class ComponentApiDispatcherTest extends TestCase
      */
     private function sourceFor(int $operationIndex, OperationInput $input): array
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class)[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, 'com_content')[$operationIndex];
         $method    = new \ReflectionMethod(WebserviceDispatcher::class, 'requestSource');
 
         return $method->invoke(

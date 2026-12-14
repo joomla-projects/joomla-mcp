@@ -9,16 +9,29 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper;
 
+use Joomla\CMS\Application\CMSApplicationInterface;
+use Joomla\CMS\Component\ComponentHelper;
+use Joomla\CMS\MVC\Factory\MVCFactoryServiceInterface;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
-use Joomla\Component\MCP\Api\Core\AbilityRegistry;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
+use Joomla\Router\Route;
+use Joomla\Router\Router;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
- * Creates and registers MCP tools compiled from attributed Joomla API controllers.
+ * Creates the MCP tools for the API controllers the registered routes lead to.
+ *
+ * The routes name the controllers that are reachable, by component and controller name, and what a shared
+ * controller serves. Each controller is obtained the way the API dispatcher obtains it, from the MVC factory of its
+ * component, so no naming convention is assumed. The ones carrying the ResourceOperations attribute are compiled
+ * into tools. A controller of a third-party component is offered the same way as one of the core, as soon as a web
+ * services plugin routes to it.
  *
  * @since  __DEPLOY_VERSION__
  */
@@ -27,21 +40,69 @@ final class WebserviceToolProvider
     public function __construct(
         private readonly OperationCompiler $compiler,
         private readonly WebserviceDispatcher $dispatcher,
+        private readonly CMSApplicationInterface $application,
+        private readonly Router $router,
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
     /**
-     * @param class-string $controllerClass
+     * @return list<WebserviceTool>
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function getTools(): array
+    {
+        // The web services plugins have registered their routes with the router by the time tools are asked for.
+        $routes      = $this->router->getRoutes();
+        $controllers = [];
+        $tools       = [];
+
+        foreach ($routes as $route) {
+            $component = $route->getDefaults()['component'] ?? null;
+            $name      = explode('.', (string) $route->getController(), 2)[0];
+
+            if (\is_string($component) && $name !== '') {
+                $controllers[$component][$name] = true;
+            }
+        }
+
+        foreach ($controllers as $component => $names) {
+            foreach (array_keys($names) as $name) {
+                // A component that describes its controller wrongly loses its own tools, not everybody else's.
+                try {
+                    $tools = [...$tools, ...$this->getControllerTools($component, $name, $routes)];
+                } catch (\Throwable $e) {
+                    $this->logger->warning(
+                        \sprintf('MCP: Ignoring the %s controller of %s: %s', $name, $component, $e->getMessage()),
+                    );
+                }
+            }
+        }
+
+        return $tools;
+    }
+
+    /**
+     * Creates the tools for one routed controller.
+     *
+     * @param Route[] $routes
      *
      * @return list<WebserviceTool>
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function getTools(string $controllerClass): array
+    private function getControllerTools(string $component, string $name, array $routes): array
     {
+        $class = $this->getControllerClass($component, $name);
+
+        if ($class === null || (new \ReflectionClass($class))->getAttributes(ResourceOperations::class) === []) {
+            return [];
+        }
+
         $tools = [];
 
-        foreach ($this->compiler->compile($controllerClass) as $operation) {
+        foreach ($this->compiler->compile($class, $component, $routes) as $operation) {
             if (!$operation->exposeToMcp) {
                 continue;
             }
@@ -53,14 +114,33 @@ final class WebserviceToolProvider
     }
 
     /**
-     * @param class-string $controllerClass
+     * Asks the MVC factory of a component for the API controller a route names.
+     *
+     * @return class-string|null Null when the component is disabled or has no such controller.
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function register(AbilityRegistry $registry, string $controllerClass): void
+    private function getControllerClass(string $component, string $name): ?string
     {
-        foreach ($this->getTools($controllerClass) as $tool) {
-            $registry->addAbility($tool);
+        if (!ComponentHelper::isEnabled($component)) {
+            return null;
         }
+
+        $extension = $this->application->bootComponent($component);
+
+        if (!$extension instanceof MVCFactoryServiceInterface) {
+            return null;
+        }
+
+        // The factory only hands out instances, and it is the one that knows the namespace of the component.
+        $controller = $extension->getMVCFactory()->createController(
+            $name,
+            'Api',
+            ['option' => $component, 'name' => $name],
+            $this->application,
+            $this->application->getInput(),
+        );
+
+        return $controller === null ? null : $controller::class;
     }
 }

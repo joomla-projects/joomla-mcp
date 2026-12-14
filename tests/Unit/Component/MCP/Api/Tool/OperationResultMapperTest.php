@@ -24,7 +24,7 @@ final class OperationResultMapperTest extends TestCase
 {
     private function operation(string $suffix): OperationDefinition
     {
-        foreach ((new OperationCompiler())->compile(ArticlesController::class) as $operation) {
+        foreach ((new OperationCompiler())->compile(ArticlesController::class, 'com_content') as $operation) {
             if (str_ends_with($operation->operationId, '.' . $suffix)) {
                 return $operation;
             }

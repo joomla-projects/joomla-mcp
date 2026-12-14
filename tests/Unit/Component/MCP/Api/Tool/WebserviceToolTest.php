@@ -5,11 +5,13 @@ namespace Joomla\Tests\Unit\Component\MCP\Api\Tool;
 use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
+use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\WebserviceTool;
+use Joomla\Router\Route;
 use PHPUnit\Framework\TestCase;
 
 final class WebserviceToolTest extends TestCase
@@ -30,7 +32,7 @@ final class WebserviceToolTest extends TestCase
 
     private function tool(int $operationIndex, OperationResult $result): WebserviceTool
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class)[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, 'com_content')[$operationIndex];
 
         return new WebserviceTool($operation, $this->dispatcherReturning($result));
     }
@@ -66,7 +68,7 @@ final class WebserviceToolTest extends TestCase
     public function testASingleResourceIsReportedAsIs(): void
     {
         $article = ['id' => 7, 'title' => 'Example'];
-        $result  = $this->tool(1, new OperationResult(200, $article))->execute([]);
+        $result  = $this->tool(1, new OperationResult(200, $article))->execute(['id' => 7]);
 
         self::assertSame($article, $result->getStructuredContent());
     }
@@ -111,7 +113,7 @@ final class WebserviceToolTest extends TestCase
 
     private function toolFor(string $operationId): WebserviceTool
     {
-        foreach ((new OperationCompiler())->compile(ArticlesController::class) as $operation) {
+        foreach ((new OperationCompiler())->compile(ArticlesController::class, 'com_content') as $operation) {
             if ($operation->operationId === $operationId) {
                 return new WebserviceTool($operation, $this->dispatcherReturning(new OperationResult(200, [])));
             }
@@ -159,5 +161,19 @@ final class WebserviceToolTest extends TestCase
         self::assertFalse($tool->isAuthorised($this->user(['core.manage'])));
         self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.edit'])));
         self::assertTrue($tool->isAuthorised($this->user(['core.manage', 'core.edit.own'])));
+    }
+
+    public function testAToolOfASharedControllerIsOfferedWhenOneOfItsComponentsIsAllowed(): void
+    {
+        $routes    = [
+            new Route(['GET'], 'v1/content/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_content']),
+            new Route(['GET'], 'v1/contacts/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_contact']),
+        ];
+        $operation = (new OperationCompiler())->compile(CategoriesController::class, 'com_categories', $routes)[0];
+        $tool      = new WebserviceTool($operation, $this->dispatcherReturning(new OperationResult(200, [])));
+
+        // The helper grants actions on com_content only; the routes also mount the controller for com_contact.
+        self::assertTrue($tool->isAuthorised($this->user(['core.manage'])));
+        self::assertFalse($tool->isAuthorised($this->user([])));
     }
 }
