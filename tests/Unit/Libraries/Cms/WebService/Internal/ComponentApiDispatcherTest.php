@@ -16,7 +16,7 @@ final class ComponentApiDispatcherTest extends TestCase
      */
     private function sourceFor(int $operationIndex, OperationInput $input): array
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
         $method    = new \ReflectionMethod(WebserviceDispatcher::class, 'requestSource');
 
         return $method->invoke(

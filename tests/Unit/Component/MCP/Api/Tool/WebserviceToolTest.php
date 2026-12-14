@@ -35,7 +35,7 @@ final class WebserviceToolTest extends TestCase
 
     private function tool(int $operationIndex, OperationResult $result): WebserviceTool
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
 
         return new WebserviceTool($operation, $this->dispatcherReturning($result), application: $this->applicationOf($this->user(['core.manage'])));
     }
@@ -138,7 +138,7 @@ final class WebserviceToolTest extends TestCase
     {
         $operations = [];
 
-        foreach ((new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content'])) as $operation) {
+        foreach ((new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content'])) as $operation) {
             $operations[substr(strrchr($operation->operationId, '.'), 1)] = $operation;
         }
 

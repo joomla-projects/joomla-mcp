@@ -30,7 +30,7 @@ final class ContextMergerTest extends TestCase
     private function mergedCategoryOperations(): array
     {
         $routes = [
-            ...ApiRoutes::crud('v1/content/categories', 'categories', ['component' => 'com_categories', 'extension' => 'com_content']),
+            ...ApiRoutes::createCrudRoutes('v1/content/categories', 'categories', ['component' => 'com_categories', 'extension' => 'com_content']),
             new Route(['GET'], 'v1/contacts/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_contact']),
             // A third-party plugin mounts the controller for its own component.
             new Route(['GET'], 'v1/shop/categories', 'categories.displayList', [], ['component' => 'com_categories', 'extension' => 'com_shop']),
@@ -112,7 +112,7 @@ final class ContextMergerTest extends TestCase
     {
         $operations = (new OperationCompiler())->compile(
             TagsController::class,
-            ApiRoutes::crud('v1/tags', 'tags', ['component' => 'com_tags']),
+            ApiRoutes::createCrudRoutes('v1/tags', 'tags', ['component' => 'com_tags']),
         );
 
         self::assertSame($operations, (new ContextMerger())->merge($operations));
