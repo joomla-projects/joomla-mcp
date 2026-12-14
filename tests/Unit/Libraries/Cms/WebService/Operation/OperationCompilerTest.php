@@ -5,6 +5,7 @@ namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Operation;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
+use Joomla\Component\Menus\Api\Controller\ItemsController;
 use Joomla\Component\Tags\Api\Controller\TagsController;
 use Joomla\Component\Users\Api\Controller\LevelsController;
 use Joomla\Component\Users\Api\Controller\UsersController;
@@ -252,5 +253,33 @@ final class OperationCompilerTest extends TestCase
 
         self::assertArrayHasKey('anyOf', $get->outputSchema['properties']['rules']);
         self::assertSame('users.levels.list', $list->operationId);
+    }
+
+    public function testAControllerMountedForBothApplicationsIsAnOperationForEach(): void
+    {
+        $routes = [
+            ...ApiRoutes::createCrudRoutes('v1/menus/site/items', 'items', ['component' => 'com_menus', 'client_id' => 0]),
+            ...ApiRoutes::createCrudRoutes('v1/menus/administrator/items', 'items', ['component' => 'com_menus', 'client_id' => 1]),
+        ];
+
+        $operations = (new OperationCompiler())->compile(ItemsController::class, $routes);
+
+        self::assertCount(10, $operations);
+        self::assertSame('menus.items.list.0', $operations[0]->operationId);
+        self::assertSame(['client_id' => 0], $operations[0]->context);
+        self::assertSame('menus.items.list.1', $operations[5]->operationId);
+        self::assertSame('v1/menus/administrator/items', $operations[5]->path);
+        // The application is no component, so it grants nothing by itself.
+        self::assertArrayNotHasKey('contextComponents', $operations[5]->acl);
+    }
+
+    public function testAnUpdateRequiresWhatItsDefinitionAsksFor(): void
+    {
+        $routes = ApiRoutes::createCrudRoutes('v1/menus/site/items', 'items', ['component' => 'com_menus', 'client_id' => 0]);
+        $update = (new OperationCompiler())->compile(ItemsController::class, $routes)[3];
+
+        // The web service fails when an update of a menu item does not name its type.
+        self::assertSame(['id', 'type'], $update->inputSchema['required']);
+        self::assertSame(['type'], $update->requestBodySchema['required']);
     }
 }
