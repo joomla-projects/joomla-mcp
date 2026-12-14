@@ -16,7 +16,7 @@ final class OperationCompilerTest extends TestCase
 {
     public function testArticleControllerCompilesFiveCrudOperations(): void
     {
-        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']));
+        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']));
 
         self::assertCount(5, $operations);
         self::assertSame(
@@ -33,7 +33,7 @@ final class OperationCompilerTest extends TestCase
 
     public function testListOperationUsesJoomlaQueryStringConventions(): void
     {
-        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']));
+        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']));
         $list       = $operations[0];
 
         self::assertSame('author', $list->queryParameters['filter[author]']['argument']);
@@ -46,7 +46,7 @@ final class OperationCompilerTest extends TestCase
     {
         // The webservices controller reads every list parameter conditionally, so none is mandatory. Ordering and
         // direction must not be required either, even though they carry a default.
-        $list = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']))[0];
+        $list = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[0];
 
         self::assertArrayHasKey('ordering', $list->inputSchema['properties']);
         self::assertArrayHasKey('direction', $list->inputSchema['properties']);
@@ -63,7 +63,7 @@ final class OperationCompilerTest extends TestCase
 
         self::assertNotContains('limit', array_map(static fn ($p) => $p->getName(), $queryProperties));
 
-        $list = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']))[0];
+        $list = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[0];
 
         self::assertArrayHasKey('limit', $list->inputSchema['properties']);
         self::assertArrayHasKey('offset', $list->inputSchema['properties']);
@@ -73,7 +73,7 @@ final class OperationCompilerTest extends TestCase
 
     public function testUpdateOperationCombinesIdentifierAndResourceProperties(): void
     {
-        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/content/articles', 'articles', ['component' => 'com_content']));
+        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']));
         $update     = $operations[3];
 
         self::assertSame('PATCH', $update->method);
@@ -137,14 +137,14 @@ final class OperationCompilerTest extends TestCase
 
     public function testARouteThatDoesNotNameTheContextOfItsControllerIsNoOperation(): void
     {
-        $routes = ApiRoutes::crud('v1/categories', 'categories', ['component' => 'com_categories']);
+        $routes = ApiRoutes::createCrudRoutes('v1/categories', 'categories', ['component' => 'com_categories']);
 
         self::assertSame([], (new OperationCompiler())->compile(CategoriesController::class, $routes));
     }
 
     public function testAControllerWithoutContextIsLeftAlone(): void
     {
-        $operation = (new OperationCompiler())->compile(TagsController::class, ApiRoutes::crud('v1/tags', 'tags', ['component' => 'com_tags']))[0];
+        $operation = (new OperationCompiler())->compile(TagsController::class, ApiRoutes::createCrudRoutes('v1/tags', 'tags', ['component' => 'com_tags']))[0];
 
         self::assertSame('tags.tags.list', $operation->operationId);
         self::assertSame('tags.tags.list', $operation->name);
@@ -155,7 +155,7 @@ final class OperationCompilerTest extends TestCase
 
     public function testAControllerOutsideTheJoomlaNamespaceIsCompiledForTheComponentItIsRoutedFor(): void
     {
-        $operations = (new OperationCompiler())->compile(ProductsController::class, ApiRoutes::crud('v1/acmeshop/products', 'products', ['component' => 'com_acmeshop']));
+        $operations = (new OperationCompiler())->compile(ProductsController::class, ApiRoutes::createCrudRoutes('v1/acmeshop/products', 'products', ['component' => 'com_acmeshop']));
 
         self::assertSame('acmeshop.products.list', $operations[0]->operationId);
         self::assertSame('com_acmeshop', $operations[0]->acl['component']);
@@ -164,7 +164,7 @@ final class OperationCompilerTest extends TestCase
 
     public function testTheComponentIsTheNamedOneNotTheOneOfTheNamespace(): void
     {
-        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::crud('v1/news/articles', 'articles', ['component' => 'com_news']));
+        $operations = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/news/articles', 'articles', ['component' => 'com_news']));
 
         self::assertSame('news.articles.list', $operations[0]->operationId);
         self::assertSame('com_news', $operations[0]->acl['component']);
@@ -228,7 +228,7 @@ final class OperationCompilerTest extends TestCase
 
     public function testAPasswordIsAcceptedButNeverReported(): void
     {
-        [, $get, $create, $update] = (new OperationCompiler())->compile(UsersController::class, ApiRoutes::crud('v1/users', 'users', ['component' => 'com_users']));
+        [, $get, $create, $update] = (new OperationCompiler())->compile(UsersController::class, ApiRoutes::createCrudRoutes('v1/users', 'users', ['component' => 'com_users']));
 
         self::assertArrayHasKey('password', $create->inputSchema['properties']);
         self::assertArrayHasKey('password', $update->inputSchema['properties']);
@@ -248,7 +248,7 @@ final class OperationCompilerTest extends TestCase
 
     public function testTheGroupsOfALevelAreAListOrTheStoredJson(): void
     {
-        [$list, $get] = (new OperationCompiler())->compile(LevelsController::class, ApiRoutes::crud('v1/users/levels', 'levels', ['component' => 'com_users']));
+        [$list, $get] = (new OperationCompiler())->compile(LevelsController::class, ApiRoutes::createCrudRoutes('v1/users/levels', 'levels', ['component' => 'com_users']));
 
         self::assertArrayHasKey('anyOf', $get->outputSchema['properties']['rules']);
         self::assertSame('users.levels.list', $list->operationId);
