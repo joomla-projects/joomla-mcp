@@ -12,6 +12,7 @@ namespace Joomla\Component\Users\Api\Controller;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -22,6 +23,7 @@ use Joomla\CMS\MVC\Controller\ApiController;
  *
  * @since  4.0.0
  */
+#[ResourceOperations]
 class GroupsController extends ApiController
 {
     /**
