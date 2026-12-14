@@ -40,4 +40,35 @@ final class InternalApiInputTest extends TestCase
         self::assertSame(42, $input->getInt('id'));
         self::assertSame(['state' => 1], $input->get->get('filter', [], 'array'));
     }
+
+    public function testTheVariablesOfARouteReachTheBodyOfAPostRequest(): void
+    {
+        // The API application does the same, and the controller of the categories reads its extension from there.
+        $input = new WebserviceInput(
+            ['option' => 'com_categories', 'extension' => 'com_content', 'title' => 'New'],
+            ['title' => 'New'],
+            [],
+            'POST',
+            routeVariables: ['extension' => 'com_content'],
+        );
+
+        self::assertSame('com_content', $input->post->get('extension'));
+        self::assertSame('New', $input->post->get('title'));
+        // The body the controller decodes stays what the caller sent.
+        self::assertSame('{"title":"New"}', $input->getRaw());
+    }
+
+    public function testOtherRequestsKeepTheirPostDataEmpty(): void
+    {
+        $input = new WebserviceInput(
+            ['option' => 'com_categories', 'extension' => 'com_content', 'id' => 7],
+            ['title' => 'Changed'],
+            [],
+            'PATCH',
+            routeVariables: ['extension' => 'com_content', 'id' => 7],
+        );
+
+        self::assertNull($input->post->get('extension'));
+        self::assertSame('com_content', $input->get('extension'));
+    }
 }

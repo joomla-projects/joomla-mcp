@@ -20,6 +20,7 @@ use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Application\ApplicationClose
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Input\WebserviceInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
+use Joomla\Registry\Registry;
 use Tobscure\JsonApi\Exception\InvalidParameterException;
 
 /**
@@ -55,8 +56,8 @@ class WebserviceDispatcher
 
         $source = $this->requestSource($operation, $input, $component);
 
-        $requestInput = new WebserviceInput($source, $input->body, $input->query, $operation->method);
-        $application  = new ApiApplication($parent, $requestInput);
+        $requestInput = new WebserviceInput($source, $input->body, $input->query, $operation->method, routeVariables: $input->path);
+        $application  = new ApiApplication($parent, $requestInput, $this->createActiveRoute($operation, $input, $component));
         $factoryState = $this->replaceFactoryState($application);
         $outputLevel  = ob_get_level();
         ob_start();
@@ -110,6 +111,21 @@ class WebserviceDispatcher
         $source['format']     = 'jsonapi';
 
         return $source;
+    }
+
+    /**
+     * Describes the route of the operation the way the API application does for a request.
+     *
+     * The dispatchers of the web services read it to decide which permission a request needs: whether the route is
+     * public, and for a controller several components share, which of them is meant.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createActiveRoute(OperationDefinition $operation, OperationInput $input, string $component): Registry
+    {
+        $vars = array_replace($input->path, ['component' => $component, 'public' => $operation->public]);
+
+        return new Registry(['controller' => $operation->controller, 'task' => $operation->task, 'vars' => $vars]);
     }
 
     /**
