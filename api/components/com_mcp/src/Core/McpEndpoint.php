@@ -33,7 +33,6 @@ use Mcp\Server\HttpServerRunner;
 use Mcp\Server\McpServerException;
 use Mcp\Server\Server;
 use Mcp\Server\Transport\Http\BufferedIo;
-use Mcp\Server\Transport\Http\FileSessionStore;
 use Mcp\Server\Transport\Http\HttpMessage;
 use Mcp\Types\CallToolResult;
 use Mcp\Types\ListResourcesResult;
@@ -68,11 +67,6 @@ class McpEndpoint
      * @param array           $config          Configuration. Possible keys:
      *                        - logger: Logger instance, defaults to NullLogger
      *                        - server_name: Server name, defaults to 'Joomla MCP Server'
-     *                        - session_timeout: Session timeout in seconds, defaults to 1800
-     *                        - max_queue_size: Maximum queue size, defaults to 500
-     *                        - enable_sse: Enable Server-Sent Events, defaults to false
-     *                        - shared_hosting: Enable shared hosting mode, defaults to false
-     *                        - tmp_dir: Temporary directory, defaults to JPATH_ROOT . '/tmp'
      *
      * @since  __DEPLOY_VERSION__
      */
@@ -140,17 +134,12 @@ class McpEndpoint
             // Register handlers
             $this->registerAbilities($server, $this->abilityRegistry);
 
-            // Configure HTTP options
-            $httpOptions = [
-                'session_timeout' => $this->config['session_timeout'] ?? 1800, // 30 minutes
-                'max_queue_size'  => $this->config['max_queue_size'] ?? 500,
-                'enable_sse'      => $this->config['enable_sse'] ?? false,
-                'shared_hosting'  => $this->config['shared_hosting'] ?? false,
-            ];
-
-            $sessionStore = new FileSessionStore(
-                ($this->config['tmp_dir'] ?? JPATH_ROOT . '/tmp') . '/mcp_sessions'
-            );
+            /**
+             * Clients of the handshake era send a session id, but nothing is kept between requests:
+             * the store answers every id with an initialized session of the revision the request names.
+             * Without the header the specification tells a server to assume 2025-03-26.
+             */
+            $sessionStore = new StatelessSessionStore($request->getHeader('MCP-Protocol-Version') ?? '2025-03-26');
 
             // The SDK would normally write status, headers and body directly to PHP's
             // output (header(), echo). BufferedIo captures the writes in memory so
@@ -160,22 +149,13 @@ class McpEndpoint
             $runner = new HttpServerRunner(
                 $server,
                 $server->createInitializationOptions(),
-                $httpOptions,
+                ['enable_sse' => false],
                 null,
                 $sessionStore,
                 $io
             );
 
-            // Suppress warnings/notices from MCP SDK to prevent deprecation issues
-            $oldErrorReporting = error_reporting(E_ERROR | E_PARSE);
-
-            try {
-                $response = $runner->handleRequest($request);
-                $runner->sendResponse($response);
-            } finally {
-                // Restore error reporting
-                error_reporting($oldErrorReporting);
-            }
+            $runner->sendResponse($runner->handleRequest($request));
 
             // Forward the captured transport headers (Mcp-Session-Id, Content-Type, ...)
             $responseHeaders = [];
@@ -329,30 +309,10 @@ class McpEndpoint
      */
     private function toListToolsResult(array $tools): ListToolsResult
     {
-        $definitions = [];
+        // Spread the entire schema (description, inputSchema, annotations)
+        $definitions = array_map(static fn ($tool) => ['name' => $tool->getName(), ...$tool->getSchema()], $tools);
 
-        foreach ($tools as $tool) {
-            $definition = [
-                'name' => $tool->getName(),
-                // Spread the entire schema (description, inputSchema, annotations)
-                ...$tool->getSchema(),
-            ];
-
-            // Validate each entry through the SDK so one invalid tool cannot fail the whole list.
-            try {
-                Tool::fromArray($definition)->validate();
-            } catch (\InvalidArgumentException $e) {
-                $this->logger->warning(
-                    \sprintf('MCP: Skipping invalid tool (name="%s"): %s', $tool->getName(), $e->getMessage())
-                );
-
-                continue;
-            }
-
-            $definitions[] = $definition;
-        }
-
-        return ListToolsResult::fromResponseData(['tools' => $definitions]);
+        return ListToolsResult::fromResponseData(['tools' => $this->validDefinitions(Tool::class, $definitions)]);
     }
 
     /**
@@ -366,37 +326,18 @@ class McpEndpoint
      */
     private function toListResourcesResult(array $resources): ListResourcesResult
     {
-        $definitions = [];
-
-        foreach ($resources as $resource) {
-            $definition = [
+        $definitions = array_map(
+            static fn ($resource) => [
                 'uri'         => $resource->getUri(),
                 'name'        => $resource->getName(),
                 'title'       => $resource->getTitle(),
                 'description' => $resource->getDescription(),
                 'mimeType'    => $resource->getMimeType(),
-            ];
+            ],
+            $resources
+        );
 
-            // Validate each entry through the SDK so one invalid resource cannot fail the whole list.
-            try {
-                Resource::fromArray($definition)->validate();
-            } catch (\InvalidArgumentException $e) {
-                $this->logger->warning(
-                    \sprintf(
-                        'MCP: Skipping invalid resource (uri="%s", name="%s"): %s',
-                        $resource->getUri(),
-                        $resource->getName(),
-                        $e->getMessage()
-                    )
-                );
-
-                continue;
-            }
-
-            $definitions[] = $definition;
-        }
-
-        return ListResourcesResult::fromResponseData(['resources' => $definitions]);
+        return ListResourcesResult::fromResponseData(['resources' => $this->validDefinitions(Resource::class, $definitions)]);
     }
 
     /**
@@ -410,26 +351,45 @@ class McpEndpoint
      */
     private function toListResourceTemplatesResult(array $templates): ListResourceTemplatesResult
     {
-        $definitions = [];
-
-        foreach ($templates as $template) {
-            $definition = [
+        $definitions = array_map(
+            static fn ($template) => [
                 'name'        => $template->getName(),
                 'uriTemplate' => $template->getUriTemplate(),
                 'title'       => $template->getTitle(),
                 'description' => $template->getDescription(),
                 'mimeType'    => $template->getMimeType(),
-            ];
+            ],
+            $templates
+        );
 
-            // Validate each entry through the SDK so one invalid template cannot fail the whole list.
+        return ListResourceTemplatesResult::fromResponseData(
+            ['resourceTemplates' => $this->validDefinitions(ResourceTemplate::class, $definitions)]
+        );
+    }
+
+    /**
+     * Drop the definitions the SDK rejects, so one invalid ability cannot fail the whole list
+     *
+     * @param class-string $type        The SDK type the definitions are validated as
+     * @param array[]      $definitions The definitions in wire format
+     *
+     * @return  array[]  The valid definitions
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function validDefinitions(string $type, array $definitions): array
+    {
+        $valid = [];
+
+        foreach ($definitions as $definition) {
             try {
-                ResourceTemplate::fromArray($definition)->validate();
+                $type::fromArray($definition)->validate();
             } catch (\InvalidArgumentException $e) {
                 $this->logger->warning(
                     \sprintf(
-                        'MCP: Skipping invalid resource template (name="%s", uriTemplate="%s"): %s',
-                        $template->getName(),
-                        $template->getUriTemplate(),
+                        'MCP: Skipping invalid %s (%s): %s',
+                        $type,
+                        json_encode(array_intersect_key($definition, ['name' => 1, 'uri' => 1, 'uriTemplate' => 1])),
                         $e->getMessage()
                     )
                 );
@@ -437,10 +397,10 @@ class McpEndpoint
                 continue;
             }
 
-            $definitions[] = $definition;
+            $valid[] = $definition;
         }
 
-        return ListResourceTemplatesResult::fromResponseData(['resourceTemplates' => $definitions]);
+        return $valid;
     }
 
     /**
