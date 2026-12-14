@@ -9,6 +9,8 @@
 
 namespace Joomla\CMS\MCP\Prompt;
 
+use Joomla\CMS\User\User;
+
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
@@ -55,4 +57,18 @@ interface PromptInterface
      * @since   __DEPLOY_VERSION__
      */
     public function getArguments(): array;
+
+    /**
+     * Reports whether the user may see and use this prompt.
+     *
+     * The MCP server neither lists nor runs it for a user this method turns away, and reports it as unknown.
+     * Return true only on purpose: a valid token is the only other requirement.
+     *
+     * @param   User  $user  The user the token belongs to
+     *
+     * @return  boolean
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function isAuthorised(User $user): bool;
 }
