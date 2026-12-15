@@ -196,6 +196,10 @@ final class OperationCompiler
             tags: [ucfirst($collection)],
             resourceClass: $responseType === null ? null : $resourceClass,
             responseType: $responseType,
+            requestType: $requestType,
+            readOnly: $task->isReadOnly(),
+            destructive: $task->isDestructive(),
+            idempotent: $task->isIdempotent(),
         );
     }
 

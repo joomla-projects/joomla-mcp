@@ -61,13 +61,7 @@ final class WebserviceTool implements ToolInterface
     }
 
     /**
-     * Applies the rules of the backend: every use of a component needs access to it, and writing needs the action
-     * on the component as well. The controller still decides about the single record when the tool runs.
-     *
-     * @since  __DEPLOY_VERSION__
-     */
-    /**
-     * Tells a client what kind of change the tool makes, going by the HTTP method of the operation.
+     * Tells a client what kind of change the tool makes, as the operation describes itself.
      *
      * @return array<string, bool>
      *
@@ -75,12 +69,10 @@ final class WebserviceTool implements ToolInterface
      */
     private function getAnnotations(): array
     {
-        $method = $this->operation->method;
-
         return [
-            'readOnlyHint'    => \in_array($method, ['GET', 'HEAD', 'OPTIONS'], true),
-            'destructiveHint' => $method === 'DELETE',
-            'idempotentHint'  => \in_array($method, ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'], true),
+            'readOnlyHint'    => $this->operation->readOnly,
+            'destructiveHint' => $this->operation->destructive,
+            'idempotentHint'  => $this->operation->idempotent,
         ];
     }
 
