@@ -76,4 +76,19 @@ final class Checkboxes extends FieldsListPlugin implements SubscriberInterface
             $field->apivalue[$field->value] = $options[$field->value];
         }
     }
+
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written.
+     * Checkboxes always store a list.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        return $this->getOptionsSchema($field, true);
+    }
 }

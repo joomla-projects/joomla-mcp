@@ -67,4 +67,19 @@ final class Note extends FieldsPlugin implements SubscriberInterface
             $dom->parentNode->removeChild($dom);
         }
     }
+
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written.
+     * A note shows a text in the form and stores no value.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        return ['type' => 'null'];
+    }
 }

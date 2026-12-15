@@ -80,4 +80,47 @@ class FieldsListPlugin extends FieldsPlugin
 
         return $data;
     }
+
+    /**
+     * Describes the value the field stores: one of its options, or a list of them when several can be chosen.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        return $this->getOptionsSchema($field, (bool) $this->getFieldParams($field)->get('multiple'));
+    }
+
+    /**
+     * Describes a choice among the options of the field. The values are listed, their labels are named in the
+     * description.
+     *
+     * @param   object   $field     The field
+     * @param   boolean  $multiple  Whether several options can be chosen
+     *
+     * @return  array  The schema
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function getOptionsSchema(object $field, bool $multiple): array
+    {
+        $options = $this->getOptionsFromField($field);
+        $schema  = ['type' => 'string'];
+        $labels  = [];
+
+        foreach ($options as $value => $label) {
+            $schema['enum'][] = (string) $value;
+            $labels[]         = $value . ' (' . $label . ')';
+        }
+
+        if (!$multiple) {
+            return $schema + ($labels ? ['description' => 'Accepts: ' . implode(', ', $labels) . '.'] : []);
+        }
+
+        return ['type' => 'array', 'items' => $schema] + ($labels ? ['description' => 'Accepts: ' . implode(', ', $labels) . '.'] : []);
+    }
 }

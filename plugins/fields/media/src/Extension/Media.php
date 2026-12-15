@@ -142,4 +142,24 @@ final class Media extends FieldsPlugin implements SubscriberInterface
 
         return ['imagefile' => $value, 'alt_text' => ''];
     }
+
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'imagefile' => ['type' => 'string', 'description' => 'The path of the image, such as images/photo.jpg.'],
+                'alt_text'  => ['type' => 'string', 'description' => 'The alternative text of the image.'],
+            ],
+        ];
+    }
 }

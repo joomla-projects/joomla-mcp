@@ -11,6 +11,7 @@
 namespace Joomla\Component\Fields\Administrator\Plugin;
 
 use Joomla\CMS\Event\CustomFields\GetTypesEvent;
+use Joomla\CMS\Event\CustomFields\GetValueSchemaEvent;
 use Joomla\CMS\Event\CustomFields\PrepareDomEvent;
 use Joomla\CMS\Event\CustomFields\PrepareFieldEvent;
 use Joomla\CMS\Event\Model\PrepareFormEvent;
@@ -20,6 +21,7 @@ use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\Component\Fields\Administrator\Helper\FieldsHelper;
 use Joomla\Filesystem\Folder;
+use Joomla\Registry\Registry;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -60,10 +62,11 @@ abstract class FieldsPlugin extends CMSPlugin
     public static function getSubscribedEvents(): array
     {
         return [
-            'onCustomFieldsGetTypes'     => 'getFieldTypes',
-            'onCustomFieldsPrepareField' => 'prepareField',
-            'onCustomFieldsPrepareDom'   => 'prepareDom',
-            'onContentPrepareForm'       => 'prepareForm',
+            'onCustomFieldsGetTypes'       => 'getFieldTypes',
+            'onCustomFieldsGetValueSchema' => 'describeValue',
+            'onCustomFieldsPrepareField'   => 'prepareField',
+            'onCustomFieldsPrepareDom'     => 'prepareDom',
+            'onContentPrepareForm'         => 'prepareForm',
         ];
     }
 
@@ -81,6 +84,64 @@ abstract class FieldsPlugin extends CMSPlugin
         if ($result) {
             $event->addResult($result);
         }
+    }
+
+    /**
+     * Describes the value of a field of a type this plugin provides.
+     *
+     * @param   GetValueSchemaEvent  $event  The event, with the field as its subject
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function describeValue(GetValueSchemaEvent $event)
+    {
+        $field = $event->getField();
+
+        if (!$this->isTypeSupported($field->type ?? '')) {
+            return;
+        }
+
+        $schema = $this->getValueSchema($field);
+
+        if ($schema) {
+            $event->addResult($schema);
+        }
+    }
+
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written. A web service uses
+     * it to tell a client what the field takes.
+     *
+     * A plugin that does not describe its value is still usable: the value is passed on as it is.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        return [];
+    }
+
+    /**
+     * Returns the options of a field: those of the plugin, overridden by those of the field.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  Registry
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function getFieldParams(object $field): Registry
+    {
+        $params = clone $this->params;
+        $params->merge(($field->fieldparams ?? null) instanceof Registry ? $field->fieldparams : new Registry($field->fieldparams ?? []));
+
+        return $params;
     }
 
     /**

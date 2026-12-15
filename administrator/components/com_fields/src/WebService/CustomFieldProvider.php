@@ -10,22 +10,34 @@
 
 namespace Joomla\Component\Fields\Administrator\WebService;
 
+use Joomla\CMS\Event\CustomFields\GetValueSchemaEvent;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldDefinition;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
 use Joomla\Component\Fields\Administrator\Helper\FieldsHelper;
-use Joomla\Registry\Registry;
+use Joomla\Event\DispatcherInterface;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
- * Describes the custom fields of the site for the web services: what the value of each field looks like.
+ * Describes the custom fields of the site for the web services. What the value of a field looks like is asked
+ * from the plugin that provides the type of the field.
  *
  * @since  __DEPLOY_VERSION__
  */
 final class CustomFieldProvider implements CustomFieldProviderInterface
 {
+    /**
+     * @param DispatcherInterface $dispatcher The dispatcher the plugins of the fields listen on.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function __construct(private readonly DispatcherInterface $dispatcher)
+    {
+    }
+
     /**
      * Returns the fields of a context the current user can see.
      *
@@ -44,6 +56,8 @@ final class CustomFieldProvider implements CustomFieldProviderInterface
             return [];
         }
 
+        PluginHelper::importPlugin('fields', null, true, $this->dispatcher);
+
         $definitions = [];
 
         foreach ($fields as $field) {
@@ -58,134 +72,38 @@ final class CustomFieldProvider implements CustomFieldProviderInterface
     }
 
     /**
-     * Describes one field. The types of the core are known here; the value of any other type is described as it
-     * is, without a type.
+     * Describes one field. A field whose plugin does not describe its value is described without a type: the
+     * value is passed on as it is.
      *
      * @param object $field The field as the fields helper returns it
      *
-     * @return CustomFieldDefinition|null Null for a field that holds no value
+     * @return CustomFieldDefinition|null Null for a field that stores no value
      *
      * @since  __DEPLOY_VERSION__
      */
     public function createDefinition(object $field): ?CustomFieldDefinition
     {
-        $type   = (string) ($field->type ?? '');
-        $params = ($field->fieldparams ?? null) instanceof Registry ? $field->fieldparams : new Registry($field->fieldparams ?? []);
-
-        // A note only shows a text in the form
-        if ($type === 'note' || ($field->name ?? '') === '') {
+        if (($field->name ?? '') === '') {
             return null;
         }
 
-        $multiple = (bool) $params->get('multiple', false);
-        $hint     = '';
+        $event = new GetValueSchemaEvent('onCustomFieldsGetValueSchema', ['subject' => $field]);
+        $this->dispatcher->dispatch($event->getName(), $event);
 
-        switch ($type) {
-            case 'text':
-            case 'textarea':
-            case 'imagelist':
-                $schema = ['type' => 'string'];
-                break;
+        $schema = $event->getArgument('result', [])[0] ?? [];
 
-            case 'editor':
-                $schema = ['type' => 'string'];
-                $hint   = 'HTML.';
-                break;
-
-            case 'url':
-                $schema = ['type' => 'string', 'format' => 'uri'];
-                break;
-
-            case 'color':
-                $schema = ['type' => 'string'];
-                $hint   = 'A colour such as #ff0000.';
-                break;
-
-            case 'calendar':
-                $schema = ['type' => 'string'];
-                $hint   = 'A date in the form YYYY-MM-DD' . ((bool) $params->get('showtime', false) ? ' HH:MM:SS.' : '.');
-                break;
-
-            case 'integer':
-                $schema = ['type' => 'integer'];
-
-                if (is_numeric($params->get('first')) && is_numeric($params->get('last'))) {
-                    $schema['minimum'] = (int) min($params->get('first'), $params->get('last'));
-                    $schema['maximum'] = (int) max($params->get('first'), $params->get('last'));
-                }
-
-                $schema = $multiple ? ['type' => 'array', 'items' => $schema] : $schema;
-                break;
-
-            case 'number':
-                $schema = ['type' => 'number'];
-
-                foreach (['min' => 'minimum', 'max' => 'maximum'] as $param => $keyword) {
-                    if (is_numeric($params->get($param))) {
-                        $schema[$keyword] = (float) $params->get($param);
-                    }
-                }
-
-                break;
-
-            case 'user':
-                $schema = ['type' => 'integer'];
-                $hint   = 'The identifier of a user.';
-                break;
-
-            case 'usergrouplist':
-                $schema = $multiple ? ['type' => 'array', 'items' => ['type' => 'integer']] : ['type' => 'integer'];
-                $hint   = $multiple ? 'The identifiers of user groups.' : 'The identifier of a user group.';
-                break;
-
-            case 'list':
-            case 'radio':
-            case 'checkboxes':
-                $options = [];
-
-                foreach ((array) $params->get('options', []) as $option) {
-                    $option                           = (object) $option;
-                    $options[(string) $option->value] = (string) ($option->name ?? $option->value);
-                }
-
-                $schema = ['type' => 'string'];
-
-                if ($options !== []) {
-                    $schema['enum'] = array_map('strval', array_keys($options));
-                    $hint           = 'Accepts: ' . implode(', ', array_map(
-                        static fn ($value, string $label): string => $value . ' (' . $label . ')',
-                        array_keys($options),
-                        $options,
-                    )) . '.';
-                }
-
-                if ($type === 'checkboxes' || ($type === 'list' && $multiple)) {
-                    $schema = ['type' => 'array', 'items' => $schema];
-                }
-
-                break;
-
-            case 'media':
-                $schema = [
-                    'type'       => 'object',
-                    'properties' => [
-                        'imagefile' => ['type' => 'string', 'description' => 'The path of the image, such as images/photo.jpg.'],
-                        'alt_text'  => ['type' => 'string', 'description' => 'The alternative text of the image.'],
-                    ],
-                ];
-                break;
-
-            default:
-                // A subform, an SQL field or the field of an extension: the value is passed on as it is
-                $schema = [];
-                $hint   = 'A field of the type ' . $type . '.';
+        if (($schema['type'] ?? null) === 'null') {
+            return null;
         }
 
+        // The label and the description of the field say what the value means, the plugin how it is written
         $description = trim(implode(' ', array_filter([
             rtrim(trim((string) ($field->label ?? $field->title ?? '')), '.') . '.',
             trim(strip_tags((string) ($field->description ?? ''))),
-            $hint,
+            $schema === [] ? 'A field of the type ' . ($field->type ?? '') . '.' : ($schema['description'] ?? ''),
         ])));
+
+        unset($schema['description']);
 
         if ($description !== '.') {
             $schema['description'] = $description;

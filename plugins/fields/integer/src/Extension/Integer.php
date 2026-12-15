@@ -24,4 +24,25 @@ use Joomla\Event\SubscriberInterface;
  */
 final class Integer extends FieldsPlugin implements SubscriberInterface
 {
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        $params = $this->getFieldParams($field);
+        $schema = ['type' => 'integer'];
+
+        if (is_numeric($params->get('first')) && is_numeric($params->get('last'))) {
+            $schema['minimum'] = (int) min($params->get('first'), $params->get('last'));
+            $schema['maximum'] = (int) max($params->get('first'), $params->get('last'));
+        }
+
+        return $params->get('multiple') ? ['type' => 'array', 'items' => $schema] : $schema;
+    }
 }

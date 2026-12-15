@@ -53,4 +53,20 @@ final class Calendar extends FieldsPlugin implements SubscriberInterface
 
         return $fieldNode;
     }
+
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        $format = $this->getFieldParams($field)->get('showtime') ? 'YYYY-MM-DD HH:MM:SS' : 'YYYY-MM-DD';
+
+        return ['type' => 'string', 'description' => 'A date in the form ' . $format . '.'];
+    }
 }

@@ -194,6 +194,7 @@ trait CoreEventAware
         'onAfterCheckin' => Checkin\AfterCheckinEvent::class,
         // Custom Fields
         'onCustomFieldsGetTypes'           => CustomFields\GetTypesEvent::class,
+        'onCustomFieldsGetValueSchema'     => CustomFields\GetValueSchemaEvent::class,
         'onCustomFieldsPrepareDom'         => CustomFields\PrepareDomEvent::class,
         'onCustomFieldsBeforePrepareField' => CustomFields\BeforePrepareFieldEvent::class,
         'onCustomFieldsPrepareField'       => CustomFields\PrepareFieldEvent::class,

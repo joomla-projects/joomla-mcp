@@ -52,7 +52,7 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
         $event->addAbility(new SysInfo());
 
         // The custom fields of the site are part of what a tool takes and returns
-        $customFields = new CustomFieldProvider();
+        $customFields = new CustomFieldProvider($this->getApplication()->getDispatcher());
 
         $provider = new WebserviceToolProvider(
             new OperationCompiler(new SchemaFactory($customFields)),

@@ -24,4 +24,17 @@ use Joomla\Event\SubscriberInterface;
  */
 final class Textarea extends FieldsPlugin implements SubscriberInterface
 {
+    /**
+     * Describes the value the field stores, as a JSON schema of the value that is written.
+     *
+     * @param   object  $field  The field
+     *
+     * @return  array  The schema; empty when the value is not described
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getValueSchema(object $field): array
+    {
+        return ['type' => 'string'];
+    }
 }
