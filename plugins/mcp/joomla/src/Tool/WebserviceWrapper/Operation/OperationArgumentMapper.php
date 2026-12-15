@@ -11,6 +11,7 @@
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation;
 
 use Joomla\CMS\WebService\Operation\OperationDefinition;
+use Joomla\CMS\WebService\Operation\OperationType;
 
 /**
  * Maps canonical MCP-style arguments to REST path, query and request-body input.
@@ -67,7 +68,7 @@ final class OperationArgumentMapper
 
         // A create sends every field, defaulting the ones the caller omitted, the way the administrator form does; a
         // partial update sends only what the caller supplied.
-        $applyDefaults = $operation->method === 'POST';
+        $applyDefaults = $operation->requestType === OperationType::CREATE;
 
         foreach ($operation->requestBodySchema['properties'] ?? [] as $name => $schema) {
             if (\array_key_exists($name, $arguments)) {

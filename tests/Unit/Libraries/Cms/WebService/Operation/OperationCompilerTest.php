@@ -3,6 +3,7 @@
 namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Operation;
 
 use Joomla\CMS\WebService\Operation\OperationCompiler;
+use Joomla\CMS\WebService\Operation\OperationType;
 use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Component\Menus\Api\Controller\ItemsController;
@@ -281,5 +282,24 @@ final class OperationCompilerTest extends TestCase
         // The web service fails when an update of a menu item does not name its type.
         self::assertSame(['id', 'type'], $update->inputSchema['required']);
         self::assertSame(['type'], $update->requestBodySchema['required']);
+    }
+
+    public function testAnOperationSaysWhatItDoesWithoutItsMethod(): void
+    {
+        $routes = ApiRoutes::createCrudRoutes('v1/menus/site/items', 'items', ['component' => 'com_menus', 'client_id' => 0]);
+
+        [$list, $read, $create, $update, $delete] = (new OperationCompiler())->compile(ItemsController::class, $routes);
+
+        // A transport reads these instead of concluding them from the HTTP method.
+        self::assertSame([true, false, true], [$list->readOnly, $list->destructive, $list->idempotent]);
+        self::assertSame([true, false, true], [$read->readOnly, $read->destructive, $read->idempotent]);
+        self::assertSame([false, false, false], [$create->readOnly, $create->destructive, $create->idempotent]);
+        self::assertSame([false, false, false], [$update->readOnly, $update->destructive, $update->idempotent]);
+        self::assertSame([false, true, true], [$delete->readOnly, $delete->destructive, $delete->idempotent]);
+
+        self::assertNull($list->requestType);
+        self::assertSame(OperationType::CREATE, $create->requestType);
+        self::assertSame(OperationType::UPDATE, $update->requestType);
+        self::assertNull($delete->requestType);
     }
 }

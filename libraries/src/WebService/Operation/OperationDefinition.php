@@ -13,6 +13,10 @@ namespace Joomla\CMS\WebService\Operation;
 /**
  * Canonical transport-neutral definition of a web service operation: what one route of the API takes and returns.
  *
+ * It says everything a transport needs to know about the operation. A transport does not conclude anything from the
+ * HTTP method or from the name of the task, so an operation that is no task of the API controller can be described
+ * the same way.
+ *
  * @since  __DEPLOY_VERSION__
  */
 final readonly class OperationDefinition
@@ -35,6 +39,11 @@ final readonly class OperationDefinition
      *        operation returns, if it returns one.
      * @param OperationType|null $responseType The projection of the resource in the response: READ for a single
      *        resource, LIST for the rows of a list.
+     * @param OperationType|null $requestType The projection of the resource in the body: CREATE for a complete new
+     *        record, UPDATE for the fields to change. Null when the body is no resource or there is none.
+     * @param bool $readOnly Whether the operation leaves the data of the site as it is.
+     * @param bool $destructive Whether the operation removes data.
+     * @param bool $idempotent Whether repeating the operation with the same input changes nothing further.
      *
      * @since  __DEPLOY_VERSION__
      */
@@ -61,6 +70,10 @@ final readonly class OperationDefinition
         public array $tags = [],
         public ?string $resourceClass = null,
         public ?OperationType $responseType = null,
+        public ?OperationType $requestType = null,
+        public bool $readOnly = false,
+        public bool $destructive = false,
+        public bool $idempotent = false,
     ) {
     }
 }

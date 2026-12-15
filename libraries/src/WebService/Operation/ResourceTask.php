@@ -98,4 +98,34 @@ enum ResourceTask: string
             default      => 200,
         };
     }
+
+    /**
+     * Whether the task leaves the data of the site as it is.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function isReadOnly(): bool
+    {
+        return $this === self::LIST || $this === self::READ;
+    }
+
+    /**
+     * Whether the task removes data.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function isDestructive(): bool
+    {
+        return $this === self::DELETE;
+    }
+
+    /**
+     * Whether repeating the task with the same input changes nothing further.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function isIdempotent(): bool
+    {
+        return $this->isReadOnly() || $this === self::DELETE;
+    }
 }
