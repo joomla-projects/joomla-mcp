@@ -4,6 +4,7 @@ namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Internal;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\Language\Language;
 use Joomla\CMS\MVC\Controller\Exception\CheckinCheckout;
 use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\Controller\Exception\Save;
@@ -109,9 +110,24 @@ final class ComponentApiDispatcherTest extends TestCase
     /**
      * @return array{0: int, 1: string} The status and the reason a failed call is reported with.
      */
-    private function failureFor(\Throwable $exception, bool $debug = false): array
+    public function testAReasonGivenAsALanguageKeyIsTranslated(): void
+    {
+        $language = $this->createStub(Language::class);
+        $language->method('hasKey')->willReturnCallback(static fn ($key) => $key === 'JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED');
+        $language->method('_')->willReturn('Edit not permitted.');
+
+        self::assertSame(
+            [403, 'Edit not permitted.'],
+            $this->failureFor(new NotAllowed('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED', 403), false, $language),
+        );
+        // A message that only looks like a key stays as it is.
+        self::assertSame([403, 'FORBIDDEN'], $this->failureFor(new NotAllowed('FORBIDDEN', 403), false, $language));
+    }
+
+    private function failureFor(\Throwable $exception, bool $debug = false, ?Language $language = null): array
     {
         $application = $this->createStub(CMSApplication::class);
+        $application->method('getLanguage')->willReturn($language ?? $this->createStub(Language::class));
         $application->method('get')->willReturnCallback(static fn ($key, $default = null) => $key === 'debug' ? $debug : $default);
 
         $method = new \ReflectionMethod(WebserviceDispatcher::class, 'createExceptionResult');
