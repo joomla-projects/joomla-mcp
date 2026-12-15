@@ -113,21 +113,27 @@ final class ComponentApiDispatcherTest extends TestCase
     public function testAReasonGivenAsALanguageKeyIsTranslated(): void
     {
         $language = $this->createStub(Language::class);
-        $language->method('hasKey')->willReturnCallback(static fn ($key) => $key === 'JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED');
-        $language->method('_')->willReturn('Edit not permitted.');
+        $language->method('_')->willReturnCallback(
+            static fn ($key) => $key === 'JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED' ? 'Edit not permitted.' : $key
+        );
 
         self::assertSame(
             [403, 'Edit not permitted.'],
             $this->failureFor(new NotAllowed('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED', 403), false, $language),
         );
-        // A message that only looks like a key stays as it is.
-        self::assertSame([403, 'FORBIDDEN'], $this->failureFor(new NotAllowed('FORBIDDEN', 403), false, $language));
+        // A message the language does not know stays as it is.
+        self::assertSame([403, 'Not yours'], $this->failureFor(new NotAllowed('Not yours', 403), false, $language));
     }
 
     private function failureFor(\Throwable $exception, bool $debug = false, ?Language $language = null): array
     {
         $application = $this->createStub(CMSApplication::class);
-        $application->method('getLanguage')->willReturn($language ?? $this->createStub(Language::class));
+        if ($language === null) {
+            $language = $this->createStub(Language::class);
+            $language->method('_')->willReturnArgument(0);
+        }
+
+        $application->method('getLanguage')->willReturn($language);
         $application->method('get')->willReturnCallback(static fn ($key, $default = null) => $key === 'debug' ? $debug : $default);
 
         $method = new \ReflectionMethod(WebserviceDispatcher::class, 'createExceptionResult');

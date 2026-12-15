@@ -237,10 +237,9 @@ class WebserviceDispatcher
             : $exception->getMessage();
 
         // Controllers of the API throw some refusals with a language key as their message. The web services answer
-        // these with a fixed title; a tool passes the reason on, so it has to be readable.
-        if (preg_match('/^[A-Z][A-Z0-9_]+$/', $detail) === 1 && $parent->getLanguage()->hasKey($detail)) {
-            $detail = $parent->getLanguage()->_($detail);
-        }
+        // these with a fixed title; a tool passes the reason on, so it has to be readable. Any other message comes
+        // back from the language as it went in.
+        $detail = $parent->getLanguage()->_($detail);
 
         return new OperationResult(
             $status,
