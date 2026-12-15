@@ -10,6 +10,7 @@
 
 namespace Joomla\CMS\WebService\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\CMS\WebService\Operation\OperationType;
@@ -52,7 +53,14 @@ final class ResourceNormaliser
                 continue;
             }
 
-            $data[$property->getName()] = $this->normaliseValue($property->getValue($resource), $operationType);
+            $value = $this->normaliseValue($property->getValue($resource), $operationType);
+
+            // The values of custom fields are an object by field name. PHP would write an empty one as a list.
+            if ($value === [] && $property->getAttributes(CustomFields::class) !== []) {
+                $value = new \stdClass();
+            }
+
+            $data[$property->getName()] = $value;
         }
 
         return $data;

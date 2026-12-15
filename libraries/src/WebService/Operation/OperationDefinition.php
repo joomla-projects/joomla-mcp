@@ -44,6 +44,8 @@ final readonly class OperationDefinition
      * @param bool $readOnly Whether the operation leaves the data of the site as it is.
      * @param bool $destructive Whether the operation removes data.
      * @param bool $idempotent Whether repeating the operation with the same input changes nothing further.
+     * @param array<string, string> $requestBodyNames The fields of the body the web service accepts under another
+     *        key than the definition names them, as name => key.
      *
      * @since  __DEPLOY_VERSION__
      */
@@ -74,6 +76,7 @@ final readonly class OperationDefinition
         public bool $readOnly = false,
         public bool $destructive = false,
         public bool $idempotent = false,
+        public array $requestBodyNames = [],
     ) {
     }
 }

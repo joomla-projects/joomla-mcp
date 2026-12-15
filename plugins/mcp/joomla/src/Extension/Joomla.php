@@ -17,12 +17,16 @@ use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Router\ApiRouter;
+use Joomla\CMS\WebService\Definition\Resource\ResourceHydrator;
+use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
+use Joomla\Component\Fields\Administrator\WebService\CustomFieldProvider;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Plugin\MCP\Joomla\Resource\ApplicationConfig;
 use Joomla\Plugin\MCP\Joomla\Resource\SysInfo;
 use Joomla\Plugin\MCP\Joomla\Tool\PurgeCache\PurgeCache;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
+use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResultMapper;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\WebserviceToolProvider;
 
 /**
@@ -47,12 +51,16 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
         $event->addAbility(new ApplicationConfig());
         $event->addAbility(new SysInfo());
 
+        // The custom fields of the site are part of what a tool takes and returns
+        $customFields = new CustomFieldProvider();
+
         $provider = new WebserviceToolProvider(
-            new OperationCompiler(),
+            new OperationCompiler(new SchemaFactory($customFields)),
             new WebserviceDispatcher(),
             $this->getApplication(),
             $this->getApiRouter(),
             Log::createDelegatedLogger(),
+            resultMapper: new OperationResultMapper(new ResourceHydrator($customFields)),
         );
 
         foreach ($provider->getTools() as $tool) {

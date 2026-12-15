@@ -10,6 +10,7 @@
 
 namespace Joomla\Component\Contact\Api\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
@@ -198,4 +199,11 @@ final class Contact extends BaseResource
     #[Guarded]
     #[Hidden([OperationType::LIST])]
     public int $hits;
+
+    #[Description(
+        'The values of the custom fields of the contact, by the name of the field. An update changes the fields it names'
+        . ' and keeps the others.'
+    )]
+    #[CustomFields('com_contact.contact')]
+    public array $custom_fields = [];
 }

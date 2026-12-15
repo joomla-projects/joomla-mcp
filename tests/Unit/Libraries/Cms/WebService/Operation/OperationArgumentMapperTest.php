@@ -22,29 +22,30 @@ final class OperationArgumentMapperTest extends TestCase
         self::assertSame(['title' => 'Changed title'], $input->body);
     }
 
-    public function testCreateForwardsCustomFieldsWhenAdditionalPropertiesAreAllowed(): void
+    public function testCreateSendsTheValuesOfCustomFieldsUnderTheKeyOfTheWebService(): void
     {
-        // The resource allows additional properties, so a custom field the caller supplies must reach the body rather
-        // than being dropped, the way the webservices accept custom fields on write.
+        // A resource keeps the values of custom fields in a property of its own; the web services accept them as
+        // com_fields.
         $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[2];
         $input     = (new OperationArgumentMapper())->map(
             $operation,
-            ['title' => 'X', 'catid' => 2, 'my_custom_field' => 'value'],
+            ['title' => 'X', 'catid' => 2, 'custom_fields' => ['my_custom_field' => 'value']],
         );
 
-        self::assertSame('value', $input->body['my_custom_field']);
+        self::assertSame(['my_custom_field' => 'value'], $input->body['com_fields']);
+        self::assertArrayNotHasKey('custom_fields', $input->body);
     }
 
-    public function testUpdateForwardsCustomFieldsWithoutMovingThePathIdIntoTheBody(): void
+    public function testUpdateSendsOnlyTheCustomFieldsItNamesAndKeepsTheIdInThePath(): void
     {
         $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[3];
         $input     = (new OperationArgumentMapper())->map(
             $operation,
-            ['id' => 7, 'my_custom_field' => 'value'],
+            ['id' => 7, 'custom_fields' => ['my_custom_field' => 'value']],
         );
 
         self::assertSame(['id' => 7], $input->path);
-        self::assertSame('value', $input->body['my_custom_field']);
+        self::assertSame(['com_fields' => ['my_custom_field' => 'value']], $input->body);
         self::assertArrayNotHasKey('id', $input->body);
     }
 

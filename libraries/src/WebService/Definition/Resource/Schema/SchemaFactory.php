@@ -10,6 +10,7 @@
 
 namespace Joomla\CMS\WebService\Definition\Resource\Schema;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
@@ -18,6 +19,8 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Items;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Attribute\Resource\AdditionalProperties;
+use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
+use Joomla\CMS\WebService\Definition\CustomField\CustomFieldValues;
 use Joomla\CMS\WebService\Definition\Resource\ResourceInterface;
 use Joomla\CMS\WebService\Operation\OperationType;
 
@@ -28,6 +31,18 @@ use Joomla\CMS\WebService\Operation\OperationType;
  */
 final class SchemaFactory
 {
+    /**
+     * @param CustomFieldProviderInterface|null $customFields Knows the custom fields of the site. Without it, the
+     *        values of custom fields are described as an object of any values.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function __construct(
+        private readonly ?CustomFieldProviderInterface $customFields = null,
+        private readonly CustomFieldValues $customFieldValues = new CustomFieldValues(),
+    ) {
+    }
+
     /**
      * @param class-string $className
      *
@@ -64,7 +79,10 @@ final class SchemaFactory
                 continue;
             }
 
-            $propertySchema      = $this->getSchemaForProperty($property, $operationType);
+            $customFields        = $this->firstAttribute($property, CustomFields::class);
+            $propertySchema      = $customFields instanceof CustomFields
+                ? $this->getSchemaForCustomFields($customFields, $operationType)
+                : $this->getSchemaForProperty($property, $operationType);
             $description         = $this->firstAttribute($property, Description::class);
             $example             = $this->firstAttribute($property, Example::class);
 
@@ -76,7 +94,7 @@ final class SchemaFactory
                 $propertySchema['example'] = $example->example;
             }
 
-            if (\array_key_exists($property->getName(), $defaults)) {
+            if (!$customFields instanceof CustomFields && \array_key_exists($property->getName(), $defaults)) {
                 $default = $defaults[$property->getName()];
 
                 if (\is_scalar($default) || $default === null || \is_array($default)) {
@@ -90,7 +108,8 @@ final class SchemaFactory
 
             $properties[$property->getName()] = $propertySchema;
 
-            if ($this->isRequired($property, $operationType)) {
+            // A new record needs the values of the custom fields when one of them is required
+            if ($this->isRequired($property, $operationType) || isset($propertySchema['required'])) {
                 $required[] = $property->getName();
             }
         }
@@ -110,6 +129,43 @@ final class SchemaFactory
         }
 
         return $resourceSchema;
+    }
+
+    /**
+     * Describes the values of the custom fields of a context: an object with a property for every field the site has.
+     *
+     * The object stays open. A client reads the description once, and a field that is created afterwards has to be
+     * accepted and reported all the same.
+     *
+     * @return array<string, mixed>
+     */
+    private function getSchemaForCustomFields(CustomFields $customFields, OperationType $operationType): array
+    {
+        $properties = [];
+        $required   = [];
+        $reported   = \in_array($operationType, [OperationType::READ, OperationType::LIST], true);
+
+        foreach ($this->customFields?->getFields($customFields->context) ?? [] as $field) {
+            $properties[$field->name] = $reported
+                ? $this->customFieldValues->getReportedSchema($field->schema)
+                : $field->schema;
+
+            if ($field->required && $operationType === OperationType::CREATE) {
+                $required[] = $field->name;
+            }
+        }
+
+        $schema = ['type' => 'object', 'additionalProperties' => true];
+
+        if ($properties !== []) {
+            $schema['properties'] = $properties;
+        }
+
+        if ($required !== []) {
+            $schema['required'] = $required;
+        }
+
+        return $schema;
     }
 
     private function isRequired(\ReflectionProperty $property, OperationType $operationType): bool
