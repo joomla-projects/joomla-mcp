@@ -351,6 +351,14 @@
 		/>
 
 		<menuitem
+			title="MOD_MENU_MANAGE_MCP"
+			type="component"
+			element="com_mcp"
+			link="index.php?option=com_mcp&amp;view=clients"
+			permission="core.manage;com_mcp"
+		/>
+
+		<menuitem
 			title="COM_POSTINSTALL"
 			type="component"
 			element="com_postinstall"

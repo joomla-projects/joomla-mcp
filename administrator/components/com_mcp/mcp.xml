@@ -10,33 +10,17 @@
 	<version>__DEPLOY_VERSION__</version>
 	<description>COM_MCP_XML_DESCRIPTION</description>
 	<namespace path="src">Joomla\Component\MCP</namespace>
-	<install> <!-- Runs on install -->
-		<sql>
-			<file driver="mysql" charset="utf8">sql/install.mysql.utf8.sql</file>
-		</sql>
-	</install>
-	<uninstall> <!-- Runs on uninstall -->
-		<sql>
-			<file driver="mysql" charset="utf8">sql/uninstall.mysql.utf8.sql</file>
-		</sql>
-	</uninstall>
 	<administration>
-		<menu link="option=com_mcp&amp;view=clients" img="class:bookmark">COM_MCP</menu>
-
-		<files folder="admin">
-			<filename>config.xml</filename>
-			<filename>access.xml</filename>
-			<folder>forms</folder>
-			<folder>language</folder>
-			<folder>services</folder>
-			<folder>sql</folder>
-			<folder>src</folder>
-			<folder>tmpl</folder>
-		</files>
-
-		<languages folder="admin/language">
-			<language tag="en-GB">en-GB/com_mcp.ini</language>
-			<language tag="en-GB">en-GB/com_mcp.sys.ini</language>
+		<filename>access.xml</filename>
+		<filename>config.xml</filename>
+		<filename>mcp.xml</filename>
+		<folder>forms</folder>
+		<folder>services</folder>
+		<folder>src</folder>
+		<folder>tmpl</folder>
+		<languages folder="administrator">
+			<language tag="en-GB">language/en-GB/com_mcp.ini</language>
+			<language tag="en-GB">language/en-GB/com_mcp.sys.ini</language>
 		</languages>
 	</administration>
 

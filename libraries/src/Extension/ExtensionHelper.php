@@ -72,6 +72,7 @@ class ExtensionHelper
         ['component', 'com_languages', '', 1],
         ['component', 'com_login', '', 1],
         ['component', 'com_mails', '', 1],
+        ['component', 'com_mcp', '', 1],
         ['component', 'com_media', '', 1],
         ['component', 'com_menus', '', 1],
         ['component', 'com_messages', '', 1],
@@ -250,6 +251,9 @@ class ExtensionHelper
         ['plugin', 'urlinstaller', 'installer', 0],
         ['plugin', 'webinstaller', 'installer', 0],
 
+        // Core plugin extensions - mcp
+        ['plugin', 'joomla', 'mcp', 0],
+
         // Core plugin extensions - media-action
         ['plugin', 'crop', 'media-action', 0],
         ['plugin', 'resize', 'media-action', 0],
@@ -347,6 +351,7 @@ class ExtensionHelper
         ['plugin', 'installer', 'webservices', 0],
         ['plugin', 'joomlaupdate', 'webservices', 0],
         ['plugin', 'languages', 'webservices', 0],
+        ['plugin', 'mcp', 'webservices', 0],
         ['plugin', 'media', 'webservices', 0],
         ['plugin', 'menus', 'webservices', 0],
         ['plugin', 'messages', 'webservices', 0],

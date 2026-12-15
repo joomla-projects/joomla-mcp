@@ -240,8 +240,9 @@ class ClientMvcTest extends UnitTestCase
      */
     public function testAdministratorUrlsAndActionsUseClientNames(): void
     {
-        $manifest = simplexml_load_file(JPATH_COMPONENT . '/mcp.xml');
-        $this->assertSame('option=com_mcp&view=clients', (string) $manifest->administration->menu['link']);
+        // A part of the core has its place in the menu of the administrator, not a menu entry of its own.
+        $preset = file_get_contents(JPATH_ADMINISTRATOR . '/components/com_menus/presets/system.xml');
+        $this->assertStringContainsString('link="index.php?option=com_mcp&amp;view=clients"', $preset);
         $controller = $this->factory->createController('client', 'Administrator', [], $this->app, new Input());
         $this->assertSame('clients', (new \ReflectionProperty($controller, 'view_list'))->getValue($controller));
         foreach (['add', 'edit', 'apply', 'save', 'cancel', 'regeneratetoken'] as $task) {
