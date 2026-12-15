@@ -24,9 +24,9 @@ final class ResourceSchemaFactoryTest extends TestCase
         self::assertContains(['type' => 'array', 'items' => ['type' => 'integer']], $schema['properties']['tags']['anyOf']);
         // A misspelt field is rejected; the values of custom fields have a property of their own, which stays open.
         self::assertFalse($schema['additionalProperties']);
-        self::assertSame('object', $schema['properties']['custom_fields']['type']);
-        self::assertTrue($schema['properties']['custom_fields']['additionalProperties']);
-        self::assertArrayNotHasKey('default', $schema['properties']['custom_fields']);
+        self::assertSame('object', $schema['properties']['com_fields']['type']);
+        self::assertTrue($schema['properties']['com_fields']['additionalProperties']);
+        self::assertArrayNotHasKey('default', $schema['properties']['com_fields']);
     }
 
     public function testUpdateSchemaIsPartialAndPreservesNullableSemantics(): void

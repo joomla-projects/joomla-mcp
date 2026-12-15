@@ -11,7 +11,6 @@
 namespace Joomla\CMS\WebService\Operation;
 
 use Doctrine\Inflector\InflectorFactory;
-use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\Router\Route;
@@ -201,30 +200,7 @@ final class OperationCompiler
             readOnly: $task->isReadOnly(),
             destructive: $task->isDestructive(),
             idempotent: $task->isIdempotent(),
-            requestBodyNames: $requestType === null ? [] : $this->getRequestBodyNames($resourceClass),
         );
-    }
-
-    /**
-     * Finds the fields of a resource the web service accepts under another key than the resource names them.
-     *
-     * @param class-string $resourceClass
-     *
-     * @return array<string, string>
-     *
-     * @since  __DEPLOY_VERSION__
-     */
-    private function getRequestBodyNames(string $resourceClass): array
-    {
-        $names = [];
-
-        foreach ((new \ReflectionClass($resourceClass))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
-            foreach ($property->getAttributes(CustomFields::class) as $attribute) {
-                $names[$property->getName()] = $attribute->newInstance()->transportName;
-            }
-        }
-
-        return $names;
     }
 
     /**

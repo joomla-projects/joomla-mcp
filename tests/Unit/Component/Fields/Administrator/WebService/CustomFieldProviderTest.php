@@ -10,7 +10,7 @@
 
 namespace Joomla\Tests\Unit\Component\Fields\Administrator\WebService;
 
-use Joomla\CMS\Event\CustomFields\GetValueSchemaEvent;
+use Joomla\CMS\Event\CustomFields\GetResourceSchemaEvent;
 use Joomla\Component\Fields\Administrator\WebService\CustomFieldProvider;
 use Joomla\Event\Dispatcher;
 use PHPUnit\Framework\TestCase;
@@ -57,7 +57,7 @@ final class CustomFieldProviderTest extends TestCase
     private function createProvider(?array $schema): CustomFieldProvider
     {
         $dispatcher = new Dispatcher();
-        $dispatcher->addListener('onCustomFieldsGetValueSchema', static function (GetValueSchemaEvent $event) use ($schema): void {
+        $dispatcher->addListener('onCustomFieldsGetResourceSchema', static function (GetResourceSchemaEvent $event) use ($schema): void {
             if ($schema !== null) {
                 $event->addResult($schema);
             }

@@ -175,5 +175,5 @@ final class Article extends BaseResource
         . ' and keeps the others.'
     )]
     #[CustomFields('com_content.article')]
-    public array $custom_fields = [];
+    public array $com_fields = [];
 }

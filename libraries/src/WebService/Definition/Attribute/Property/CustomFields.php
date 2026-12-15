@@ -13,7 +13,7 @@ namespace Joomla\CMS\WebService\Definition\Attribute\Property;
 /**
  * Marks the property of a resource that holds the values of its custom fields, by field name.
  *
- * The web services report these values next to the fields of the record and accept them under a key of their own.
+ * The web services report these values next to the fields of the record and accept them under the key com_fields, which is how the property is named.
  * A resource keeps them apart from its own fields: which fields exist is data of the site and not part of the
  * definition, and a field may be named like a field of the record.
  *
@@ -23,12 +23,11 @@ namespace Joomla\CMS\WebService\Definition\Attribute\Property;
 final readonly class CustomFields
 {
     /**
-     * @param string $context       The context the fields are created for, such as com_content.article.
-     * @param string $transportName The key the web service accepts the values under.
+     * @param string $context The context the fields are created for, such as com_content.article.
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function __construct(public string $context, public string $transportName = 'com_fields')
+    public function __construct(public string $context)
     {
     }
 }

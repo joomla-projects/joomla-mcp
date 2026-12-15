@@ -22,18 +22,16 @@ final class OperationArgumentMapperTest extends TestCase
         self::assertSame(['title' => 'Changed title'], $input->body);
     }
 
-    public function testCreateSendsTheValuesOfCustomFieldsUnderTheKeyOfTheWebService(): void
+    public function testCreateSendsTheValuesOfCustomFieldsAsOneObject(): void
     {
-        // A resource keeps the values of custom fields in a property of its own; the web services accept them as
-        // com_fields.
+        // A resource keeps the values of custom fields in a property of its own, named as the web services accept them.
         $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[2];
         $input     = (new OperationArgumentMapper())->map(
             $operation,
-            ['title' => 'X', 'catid' => 2, 'custom_fields' => ['my_custom_field' => 'value']],
+            ['title' => 'X', 'catid' => 2, 'com_fields' => ['my_custom_field' => 'value']],
         );
 
         self::assertSame(['my_custom_field' => 'value'], $input->body['com_fields']);
-        self::assertArrayNotHasKey('custom_fields', $input->body);
     }
 
     public function testUpdateSendsOnlyTheCustomFieldsItNamesAndKeepsTheIdInThePath(): void
@@ -41,7 +39,7 @@ final class OperationArgumentMapperTest extends TestCase
         $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[3];
         $input     = (new OperationArgumentMapper())->map(
             $operation,
-            ['id' => 7, 'custom_fields' => ['my_custom_field' => 'value']],
+            ['id' => 7, 'com_fields' => ['my_custom_field' => 'value']],
         );
 
         self::assertSame(['id' => 7], $input->path);

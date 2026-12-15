@@ -25,7 +25,7 @@ use Joomla\Event\SubscriberInterface;
 final class Integer extends FieldsPlugin implements SubscriberInterface
 {
     /**
-     * Describes the value the field stores, as a JSON schema of the value that is written.
+     * Describes the value of the field in the schema of a web service resource, as it is written.
      *
      * @param   object  $field  The field
      *
@@ -33,7 +33,7 @@ final class Integer extends FieldsPlugin implements SubscriberInterface
      *
      * @since   __DEPLOY_VERSION__
      */
-    public function getValueSchema(object $field): array
+    public function getResourceSchema(object $field): array
     {
         $params = $this->getFieldParams($field);
         $schema = ['type' => 'integer'];

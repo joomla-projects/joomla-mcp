@@ -97,5 +97,5 @@ final class User extends BaseResource
         . ' and keeps the others.'
     )]
     #[CustomFields('com_users.user')]
-    public array $custom_fields = [];
+    public array $com_fields = [];
 }

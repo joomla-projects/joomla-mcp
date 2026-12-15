@@ -205,5 +205,5 @@ final class Contact extends BaseResource
         . ' and keeps the others.'
     )]
     #[CustomFields('com_contact.contact')]
-    public array $custom_fields = [];
+    public array $com_fields = [];
 }

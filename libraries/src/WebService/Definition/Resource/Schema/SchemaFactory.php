@@ -20,7 +20,6 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Attribute\Resource\AdditionalProperties;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
-use Joomla\CMS\WebService\Definition\CustomField\CustomFieldValues;
 use Joomla\CMS\WebService\Definition\Resource\ResourceInterface;
 use Joomla\CMS\WebService\Operation\OperationType;
 
@@ -37,10 +36,8 @@ final class SchemaFactory
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function __construct(
-        private readonly ?CustomFieldProviderInterface $customFields = null,
-        private readonly CustomFieldValues $customFieldValues = new CustomFieldValues(),
-    ) {
+    public function __construct(private readonly ?CustomFieldProviderInterface $customFields = null)
+    {
     }
 
     /**
@@ -146,9 +143,7 @@ final class SchemaFactory
         $reported   = \in_array($operationType, [OperationType::READ, OperationType::LIST], true);
 
         foreach ($this->customFields?->getFields($customFields->context) ?? [] as $field) {
-            $properties[$field->name] = $reported
-                ? $this->customFieldValues->getReportedSchema($field->schema)
-                : $field->schema;
+            $properties[$field->name] = $reported ? $field->getReportedSchema() : $field->schema;
 
             if ($field->required && $operationType === OperationType::CREATE) {
                 $required[] = $field->name;

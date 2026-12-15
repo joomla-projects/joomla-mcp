@@ -23,7 +23,7 @@ use Joomla\CMS\Event\Result\ResultTypeArrayAware;
  *
  * @since  __DEPLOY_VERSION__
  */
-class GetValueSchemaEvent extends CustomFieldsEvent implements ResultAwareInterface
+class GetResourceSchemaEvent extends CustomFieldsEvent implements ResultAwareInterface
 {
     use ResultAware;
     use ResultTypeArrayAware;

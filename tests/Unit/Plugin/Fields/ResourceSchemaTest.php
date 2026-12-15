@@ -31,7 +31,7 @@ use Joomla\Tests\Unit\UnitTestCase;
 /**
  * Test what the plugins of the custom fields say about the value they store.
  */
-final class ValueSchemaTest extends UnitTestCase
+final class ResourceSchemaTest extends UnitTestCase
 {
     private const OPTIONS = ['options' => ['options0' => ['name' => 'Red', 'value' => 'r'], 'options1' => ['name' => 'Green', 'value' => 'g']]];
 
@@ -112,6 +112,6 @@ final class ValueSchemaTest extends UnitTestCase
         $plugin         = (new \ReflectionClass($pluginClass))->newInstanceWithoutConstructor();
         $plugin->params = new Registry($pluginParams);
 
-        return $plugin->getValueSchema((object) ['name' => 'a-field', 'fieldparams' => new Registry($fieldParams)]);
+        return $plugin->getResourceSchema((object) ['name' => 'a-field', 'fieldparams' => new Registry($fieldParams)]);
     }
 }

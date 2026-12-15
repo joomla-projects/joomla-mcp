@@ -12,15 +12,11 @@ namespace Joomla\Tests\Unit\Libraries\Cms\WebService\CustomField;
 
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldDefinition;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
-use Joomla\CMS\WebService\Definition\CustomField\CustomFieldValues;
 use Joomla\CMS\WebService\Definition\Resource\ResourceHydrator;
 use Joomla\CMS\WebService\Definition\Resource\ResourceNormaliser;
 use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
-use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\CMS\WebService\Operation\OperationType;
-use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Component\Content\Api\Definition\Resource\Article;
-use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 
 final class CustomFieldsTest extends TestCase
@@ -28,7 +24,7 @@ final class CustomFieldsTest extends TestCase
     public function testAResourceDescribesTheFieldsOfTheSiteWithTheirTypes(): void
     {
         $schema = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::UPDATE);
-        $fields = $schema['properties']['custom_fields'];
+        $fields = $schema['properties']['com_fields'];
 
         self::assertSame(['type' => 'integer', 'minimum' => 1, 'maximum' => 5], $fields['properties']['rating']);
         self::assertSame(['r', 'g'], $fields['properties']['colour']['enum']);
@@ -43,13 +39,13 @@ final class CustomFieldsTest extends TestCase
     {
         $schema = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::CREATE);
 
-        self::assertSame(['isbn'], $schema['properties']['custom_fields']['required']);
-        self::assertContains('custom_fields', $schema['required']);
+        self::assertSame(['isbn'], $schema['properties']['com_fields']['required']);
+        self::assertContains('com_fields', $schema['required']);
     }
 
     public function testAReportedFieldMayHaveNoValue(): void
     {
-        $fields = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::READ)['properties']['custom_fields'];
+        $fields = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::READ)['properties']['com_fields'];
 
         self::assertSame(['integer', 'null'], $fields['properties']['rating']['type']);
         self::assertSame(['r', 'g', null], $fields['properties']['colour']['enum']);
@@ -59,7 +55,7 @@ final class CustomFieldsTest extends TestCase
 
     public function testWithoutAProviderTheValuesAreAnObjectOfAnything(): void
     {
-        $fields = (new SchemaFactory())->create(Article::class, OperationType::READ)['properties']['custom_fields'];
+        $fields = (new SchemaFactory())->create(Article::class, OperationType::READ)['properties']['com_fields'];
 
         self::assertSame(['type', 'additionalProperties', 'description'], array_keys($fields));
     }
@@ -88,7 +84,7 @@ final class CustomFieldsTest extends TestCase
                 'isbn'   => '',
                 'photo'  => ['imagefile' => 'images/a.png', 'alt_text' => 'A'],
             ],
-            $data['custom_fields'],
+            $data['com_fields'],
         );
         self::assertArrayNotHasKey('rating', $data);
         self::assertSame('An article', $data['title']);
@@ -99,34 +95,24 @@ final class CustomFieldsTest extends TestCase
         $article = (new ResourceHydrator($this->createStub(CustomFieldProviderInterface::class)))
             ->hydrate(Article::class, ['id' => 7], OperationType::READ);
 
-        self::assertEquals(new \stdClass(), (new ResourceNormaliser())->normalise($article, OperationType::READ)['custom_fields']);
+        self::assertEquals(new \stdClass(), (new ResourceNormaliser())->normalise($article, OperationType::READ)['com_fields']);
     }
 
     public function testAFieldWithoutAValueReportsNone(): void
     {
-        $values = new CustomFieldValues();
+        $convert = static function (mixed $value, array $schema): mixed {
+            return (new CustomFieldDefinition('a-field', $schema))->convertReportedValue($value);
+        };
 
-        self::assertNull($values->fromWebService('', ['type' => 'integer']));
-        self::assertNull($values->fromWebService([], ['type' => 'string', 'enum' => ['a']]));
-        self::assertSame([], $values->fromWebService('', ['type' => 'array', 'items' => ['type' => 'integer']]));
-        self::assertSame([2, 6], $values->fromWebService(['2', '6'], ['type' => 'array', 'items' => ['type' => 'integer']]));
-        self::assertSame(12.5, $values->fromWebService('12.5', ['type' => 'number']));
+        self::assertNull($convert('', ['type' => 'integer']));
+        self::assertNull($convert([], ['type' => 'string', 'enum' => ['a']]));
+        self::assertSame([], $convert('', ['type' => 'array', 'items' => ['type' => 'integer']]));
+        self::assertSame([2, 6], $convert(['2', '6'], ['type' => 'array', 'items' => ['type' => 'integer']]));
+        self::assertSame(12.5, $convert('12.5', ['type' => 'number']));
         // The keys of options that look like numbers come back as text, as the schema lists them.
-        self::assertSame('1', $values->fromWebService([1 => 'Yes'], ['type' => 'string', 'enum' => ['1', '0']]));
+        self::assertSame('1', $convert([1 => 'Yes'], ['type' => 'string', 'enum' => ['1', '0']]));
         // A value without a described type is passed on as it is.
-        self::assertSame(['row0' => ['a' => 'b']], $values->fromWebService(['row0' => ['a' => 'b']], []));
-    }
-
-    public function testAnOperationSaysUnderWhichKeyTheWebServiceTakesTheValues(): void
-    {
-        $operations = (new OperationCompiler())->compile(
-            ArticlesController::class,
-            ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']),
-        );
-
-        self::assertSame([], $operations[0]->requestBodyNames);
-        self::assertSame(['custom_fields' => 'com_fields'], $operations[2]->requestBodyNames);
-        self::assertSame(['custom_fields' => 'com_fields'], $operations[3]->requestBodyNames);
+        self::assertSame(['row0' => ['a' => 'b']], $convert(['row0' => ['a' => 'b']], []));
     }
 
     private function createProvider(): CustomFieldProviderInterface

@@ -10,8 +10,8 @@
 
 namespace Joomla\Component\Fields\Administrator\Plugin;
 
+use Joomla\CMS\Event\CustomFields\GetResourceSchemaEvent;
 use Joomla\CMS\Event\CustomFields\GetTypesEvent;
-use Joomla\CMS\Event\CustomFields\GetValueSchemaEvent;
 use Joomla\CMS\Event\CustomFields\PrepareDomEvent;
 use Joomla\CMS\Event\CustomFields\PrepareFieldEvent;
 use Joomla\CMS\Event\Model\PrepareFormEvent;
@@ -62,11 +62,11 @@ abstract class FieldsPlugin extends CMSPlugin
     public static function getSubscribedEvents(): array
     {
         return [
-            'onCustomFieldsGetTypes'       => 'getFieldTypes',
-            'onCustomFieldsGetValueSchema' => 'describeValue',
-            'onCustomFieldsPrepareField'   => 'prepareField',
-            'onCustomFieldsPrepareDom'     => 'prepareDom',
-            'onContentPrepareForm'         => 'prepareForm',
+            'onCustomFieldsGetTypes'          => 'getFieldTypes',
+            'onCustomFieldsGetResourceSchema' => 'addResourceSchema',
+            'onCustomFieldsPrepareField'      => 'prepareField',
+            'onCustomFieldsPrepareDom'        => 'prepareDom',
+            'onContentPrepareForm'            => 'prepareForm',
         ];
     }
 
@@ -89,13 +89,13 @@ abstract class FieldsPlugin extends CMSPlugin
     /**
      * Describes the value of a field of a type this plugin provides.
      *
-     * @param   GetValueSchemaEvent  $event  The event, with the field as its subject
+     * @param   GetResourceSchemaEvent  $event  The event, with the field as its subject
      *
      * @return  void
      *
      * @since   __DEPLOY_VERSION__
      */
-    public function describeValue(GetValueSchemaEvent $event)
+    public function addResourceSchema(GetResourceSchemaEvent $event)
     {
         $field = $event->getField();
 
@@ -103,7 +103,7 @@ abstract class FieldsPlugin extends CMSPlugin
             return;
         }
 
-        $schema = $this->getValueSchema($field);
+        $schema = $this->getResourceSchema($field);
 
         if ($schema) {
             $event->addResult($schema);
@@ -111,7 +111,7 @@ abstract class FieldsPlugin extends CMSPlugin
     }
 
     /**
-     * Describes the value the field stores, as a JSON schema of the value that is written. A web service uses
+     * Describes the value of the field in the schema of a web service resource, as it is written. A web service uses
      * it to tell a client what the field takes.
      *
      * A plugin that does not describe its value is still usable: the value is passed on as it is.
@@ -122,7 +122,7 @@ abstract class FieldsPlugin extends CMSPlugin
      *
      * @since   __DEPLOY_VERSION__
      */
-    public function getValueSchema(object $field): array
+    public function getResourceSchema(object $field): array
     {
         return [];
     }

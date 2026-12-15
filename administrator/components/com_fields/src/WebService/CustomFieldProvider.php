@@ -10,7 +10,7 @@
 
 namespace Joomla\Component\Fields\Administrator\WebService;
 
-use Joomla\CMS\Event\CustomFields\GetValueSchemaEvent;
+use Joomla\CMS\Event\CustomFields\GetResourceSchemaEvent;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldDefinition;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
@@ -29,6 +29,14 @@ use Joomla\Event\DispatcherInterface;
  */
 final class CustomFieldProvider implements CustomFieldProviderInterface
 {
+    /**
+     * The fields that were described in this request, by context. A list of records asks for them once a record.
+     *
+     * @var    array<string, array<string, CustomFieldDefinition>>
+     * @since  __DEPLOY_VERSION__
+     */
+    private array $definitions = [];
+
     /**
      * @param DispatcherInterface $dispatcher The dispatcher the plugins of the fields listen on.
      *
@@ -49,6 +57,10 @@ final class CustomFieldProvider implements CustomFieldProviderInterface
      */
     public function getFields(string $context): array
     {
+        if (isset($this->definitions[$context])) {
+            return $this->definitions[$context];
+        }
+
         try {
             $fields = FieldsHelper::getFields($context);
         } catch (\Throwable) {
@@ -68,7 +80,7 @@ final class CustomFieldProvider implements CustomFieldProviderInterface
             }
         }
 
-        return $definitions;
+        return $this->definitions[$context] = $definitions;
     }
 
     /**
@@ -87,7 +99,7 @@ final class CustomFieldProvider implements CustomFieldProviderInterface
             return null;
         }
 
-        $event = new GetValueSchemaEvent('onCustomFieldsGetValueSchema', ['subject' => $field]);
+        $event = new GetResourceSchemaEvent('onCustomFieldsGetResourceSchema', ['subject' => $field]);
         $this->dispatcher->dispatch($event->getName(), $event);
 
         $schema = $event->getArgument('result', [])[0] ?? [];

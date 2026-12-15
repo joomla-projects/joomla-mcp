@@ -71,17 +71,14 @@ final class OperationArgumentMapper
         $applyDefaults = $operation->requestType === OperationType::CREATE;
 
         foreach ($operation->requestBodySchema['properties'] ?? [] as $name => $schema) {
-            // The web service may accept a field under another key than the definition names it
-            $key = $operation->requestBodyNames[$name] ?? $name;
-
             if (\array_key_exists($name, $arguments)) {
-                $body[$key]      = $this->transportValue($arguments[$name], $schema, $name);
+                $body[$name]     = $this->transportValue($arguments[$name], $schema, $name);
                 $consumed[$name] = true;
                 continue;
             }
 
             if ($applyDefaults && \array_key_exists('default', $schema)) {
-                $body[$key] = $schema['default'];
+                $body[$name] = $schema['default'];
             }
         }
 

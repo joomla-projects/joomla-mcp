@@ -78,17 +78,16 @@ final class Checkboxes extends FieldsListPlugin implements SubscriberInterface
     }
 
     /**
-     * Describes the value the field stores, as a JSON schema of the value that is written.
      * Checkboxes always store a list.
      *
      * @param   object  $field  The field
      *
-     * @return  array  The schema; empty when the value is not described
+     * @return  boolean
      *
      * @since   __DEPLOY_VERSION__
      */
-    public function getValueSchema(object $field): array
+    protected function isMultiple(object $field): bool
     {
-        return $this->getOptionsSchema($field, true);
+        return true;
     }
 }

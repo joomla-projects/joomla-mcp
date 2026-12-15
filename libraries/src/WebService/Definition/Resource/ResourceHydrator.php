@@ -16,7 +16,6 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\CMS\WebService\Definition\Attribute\Resource\AdditionalProperties;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
-use Joomla\CMS\WebService\Definition\CustomField\CustomFieldValues;
 use Joomla\CMS\WebService\Operation\OperationType;
 
 /**
@@ -40,10 +39,8 @@ final class ResourceHydrator
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function __construct(
-        private readonly ?CustomFieldProviderInterface $customFields = null,
-        private readonly CustomFieldValues $customFieldValues = new CustomFieldValues(),
-    ) {
+    public function __construct(private readonly ?CustomFieldProviderInterface $customFields = null)
+    {
     }
 
     /**
@@ -161,7 +158,7 @@ final class ResourceHydrator
                     continue;
                 }
 
-                $values[$field->name] = $this->customFieldValues->fromWebService($data[$field->name], $field->schema);
+                $values[$field->name] = $field->convertReportedValue($data[$field->name]);
                 unset($data[$field->name]);
             }
 

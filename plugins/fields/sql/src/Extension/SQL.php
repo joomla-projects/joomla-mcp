@@ -97,7 +97,7 @@ final class SQL extends FieldsListPlugin implements SubscriberInterface
     }
 
     /**
-     * Describes the value the field stores, as a JSON schema of the value that is written.
+     * Describes the value of the field in the schema of a web service resource, as it is written.
      * The options are the result of a query and are not listed.
      *
      * @param   object  $field  The field
@@ -106,7 +106,7 @@ final class SQL extends FieldsListPlugin implements SubscriberInterface
      *
      * @since   __DEPLOY_VERSION__
      */
-    public function getValueSchema(object $field): array
+    public function getResourceSchema(object $field): array
     {
         return [];
     }
