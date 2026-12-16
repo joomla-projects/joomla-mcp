@@ -137,15 +137,15 @@ final class Tag extends BaseResource
     #[Hidden([OperationType::LIST])]
     public object $params;
 
-    #[Description('The metadata of the tag, such as author and robots.')]
+    #[Description('The metadata of the tag.')]
     #[Guarded]
     #[Hidden([OperationType::LIST])]
-    public object $metadata;
+    public TagMetadata $metadata;
 
     #[Description('The intro and full images of the tag.')]
     #[Guarded]
     #[Hidden([OperationType::LIST])]
-    public object $images;
+    public TagImage $images;
 
     #[Description('The links attached to the tag.')]
     #[Guarded]
