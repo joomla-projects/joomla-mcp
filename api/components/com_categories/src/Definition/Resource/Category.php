@@ -68,13 +68,10 @@ final class Category extends BaseResource
     #[Hidden([OperationType::READ, OperationType::LIST])]
     public string $metakey = '';
 
-    #[Description(
-        'The meta data of the category: author and robots. An update that names it replaces both. It is stored but'
-        . ' not reported.'
-    )]
+    #[Description('The metadata of the category. It is stored but not reported. An update that names it sets all of its properties: those it leaves out become empty.')]
     #[Optional([OperationType::CREATE])]
     #[Hidden([OperationType::READ, OperationType::LIST])]
-    public object $metadata;
+    public CategoryMetadata $metadata;
 
     // The sentence on updates goes once joomla/joomla-cms#49132 is in the project: until then a PATCH without
     // tags removes them.

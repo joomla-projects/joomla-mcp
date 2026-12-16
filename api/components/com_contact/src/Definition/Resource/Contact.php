@@ -193,10 +193,10 @@ final class Contact extends BaseResource
     #[Hidden([OperationType::LIST])]
     public string $metadesc = '';
 
-    #[Description('The metadata of the contact: robots and rights. Reading returns an empty list when none is set.')]
+    #[Description('The metadata of the contact. An update that names it sets all of its properties: those it leaves out become empty.')]
     #[Hidden([OperationType::LIST])]
     #[Optional([OperationType::CREATE])]
-    public array|object $metadata;
+    public ContactMetadata $metadata;
 
     #[Guarded]
     #[Hidden([OperationType::LIST])]

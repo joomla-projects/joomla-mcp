@@ -128,21 +128,22 @@ final class Newsfeed extends BaseResource
     #[Required([OperationType::CREATE])]
     public array|object $params;
 
+    // The columns of the images and the metadata have no default, so a new news feed has to name both
     #[Description(
-        'The images of the news feed: image_first and image_second with their alt texts and captions. On create'
-        . ' name at least one, it may be empty. Reading returns an empty list when none is set.'
+        'The images of the news feed. On create name at least one of its properties, it may be empty. An update that'
+        . ' names it sets all of its properties: those it leaves out become empty.'
     )]
     #[Hidden([OperationType::LIST])]
     #[Required([OperationType::CREATE])]
-    public array|object $images;
+    public NewsfeedImage $images;
 
     #[Description(
-        'The metadata of the news feed: robots and rights. On create name at least one, it may be empty. Reading'
-        . ' returns an empty list when none is set.'
+        'The metadata of the news feed. On create name at least one of its properties, it may be empty. An update'
+        . ' that names it sets all of its properties: those it leaves out become empty.'
     )]
     #[Hidden([OperationType::LIST])]
     #[Required([OperationType::CREATE])]
-    public array|object $metadata;
+    public NewsfeedMetadata $metadata;
 
     #[Description('The meta description conveyed in the description meta tag.')]
     #[Hidden([OperationType::LIST])]
