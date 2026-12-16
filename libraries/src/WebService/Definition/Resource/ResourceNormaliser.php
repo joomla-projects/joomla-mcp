@@ -66,9 +66,12 @@ final class ResourceNormaliser
             return false;
         }
 
+        $guarded = $property->getAttributes(Guarded::class);
+
         return !(
             \in_array($operationType, [OperationType::CREATE, OperationType::UPDATE], true)
-            && $property->getAttributes(Guarded::class) !== []
+            && $guarded !== []
+            && $guarded[0]->newInstance()->appliesTo($operationType)
         );
     }
 
