@@ -150,9 +150,10 @@ final class ResourceHydrator
                 continue;
             }
 
-            $values = [];
+            $values  = [];
+            $context = $attributes[0]->newInstance()->getContext($data);
 
-            foreach ($this->customFields->getFields($attributes[0]->newInstance()->context) as $field) {
+            foreach ($context === null ? [] : $this->customFields->getFields($context) as $field) {
                 // A field named like a field of the record cannot be told apart in what the web service reports
                 if (!\array_key_exists($field->name, $data) || $reflection->hasProperty($field->name)) {
                     continue;

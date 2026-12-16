@@ -142,7 +142,10 @@ final class SchemaFactory
         $required   = [];
         $reported   = \in_array($operationType, [OperationType::READ, OperationType::LIST], true);
 
-        foreach ($this->customFields?->getFields($customFields->context) ?? [] as $field) {
+        // Fields that depend on the record are not known here: the values are then an object of anything
+        $context = $customFields->getContext();
+
+        foreach ($context === null ? [] : $this->customFields?->getFields($context) ?? [] as $field) {
             $properties[$field->name] = $reported ? $field->getReportedSchema() : $field->schema;
 
             if ($field->required && $operationType === OperationType::CREATE) {

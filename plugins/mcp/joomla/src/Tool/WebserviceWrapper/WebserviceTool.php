@@ -93,8 +93,9 @@ final class WebserviceTool implements ToolInterface
     public function execute(array $params): ToolResult
     {
         try {
-            $input  = $this->argumentMapper->map($this->operation, $params);
-            $result = $this->resultMapper->map($this->operation, $this->dispatcher->dispatch($this->operation, $input));
+            $input   = $this->argumentMapper->map($this->operation, $params);
+            $context = array_intersect_key($input->path, $this->operation->contextParameters);
+            $result  = $this->resultMapper->map($this->operation, $this->dispatcher->dispatch($this->operation, $input), $context);
 
             $structured = $this->structuredContent($result);
             $text       = $this->formatBody($structured ?? $result->body, $result->statusCode);
