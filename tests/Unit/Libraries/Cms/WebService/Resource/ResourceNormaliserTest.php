@@ -4,6 +4,7 @@ namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Resource;
 
 use Joomla\CMS\WebService\Operation\OperationType;
 use Joomla\Component\Content\Api\Definition\Resource\Article;
+use Joomla\Component\Fields\Api\Definition\Resource\FieldGroup;
 use PHPUnit\Framework\TestCase;
 
 final class ResourceNormaliserTest extends TestCase
@@ -33,5 +34,13 @@ final class ResourceNormaliserTest extends TestCase
 
         self::assertSame(1, $data['state']);
         self::assertSame('2025-05-30T12:00:00+00:00', $data['created']);
+    }
+
+    public function testAPropertyGuardedForOneOperationIsWrittenInTheOthers(): void
+    {
+        $group = FieldGroup::fromArray(['context' => 'com_content.article', 'title' => 'Details'], OperationType::CREATE);
+
+        self::assertSame('com_content.article', $group->toArray(OperationType::CREATE)['context']);
+        self::assertArrayNotHasKey('context', $group->toArray(OperationType::UPDATE));
     }
 }

@@ -12,6 +12,9 @@ namespace Joomla\Component\Fields\Api\Controller;
 
 use Doctrine\Inflector\InflectorFactory;
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
+use Joomla\Component\Fields\Api\Definition\Resource\FieldGroup;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -22,6 +25,16 @@ use Joomla\CMS\MVC\Controller\ApiController;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(
+    resourceClass: FieldGroup::class,
+    context: [
+        new ContextParameter(
+            'context',
+            'The kind of item the field groups belong to, such as com_content.article.',
+            authorises: true,
+        ),
+    ],
+)]
 class GroupsController extends ApiController
 {
     /**

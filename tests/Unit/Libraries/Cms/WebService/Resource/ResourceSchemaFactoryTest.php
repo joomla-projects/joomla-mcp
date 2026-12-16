@@ -5,6 +5,7 @@ namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Resource;
 use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\OperationType;
 use Joomla\Component\Content\Api\Definition\Resource\Article;
+use Joomla\Component\Fields\Api\Definition\Resource\FieldGroup;
 use PHPUnit\Framework\TestCase;
 
 final class ResourceSchemaFactoryTest extends TestCase
@@ -121,5 +122,15 @@ final class ResourceSchemaFactoryTest extends TestCase
 
         self::assertSame('object', $read['category']['type']);
         self::assertArrayNotHasKey('catid', $read);
+    }
+
+    public function testAPropertyGuardedForOneOperationIsWritableInTheOthers(): void
+    {
+        // The context of a field group is set when it is created and stays as it is afterwards.
+        $factory = new SchemaFactory();
+
+        self::assertArrayHasKey('context', $factory->create(FieldGroup::class, OperationType::CREATE)['properties']);
+        self::assertArrayNotHasKey('context', $factory->create(FieldGroup::class, OperationType::UPDATE)['properties']);
+        self::assertTrue($factory->create(FieldGroup::class, OperationType::READ)['properties']['context']['readOnly']);
     }
 }

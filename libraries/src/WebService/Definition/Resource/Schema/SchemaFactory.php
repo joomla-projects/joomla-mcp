@@ -48,7 +48,7 @@ final class SchemaFactory
                 continue;
             }
 
-            $guarded   = $this->firstAttribute($property, Guarded::class) !== null;
+            $guarded   = $this->firstAttribute($property, Guarded::class);
             $hidden    = $this->firstAttribute($property, Hidden::class);
 
             if ($hidden instanceof Hidden && $hidden->appliesTo($operationType)) {
@@ -57,8 +57,9 @@ final class SchemaFactory
 
             if (
                 $isResource
-                && $guarded
+                && $guarded instanceof Guarded
                 && \in_array($operationType, [OperationType::CREATE, OperationType::UPDATE], true)
+                && $guarded->appliesTo($operationType)
             ) {
                 continue;
             }
@@ -83,7 +84,7 @@ final class SchemaFactory
                 }
             }
 
-            if ($guarded && \in_array($operationType, [OperationType::READ, OperationType::LIST], true)) {
+            if ($guarded instanceof Guarded && \in_array($operationType, [OperationType::READ, OperationType::LIST], true)) {
                 $propertySchema['readOnly'] = true;
             }
 
