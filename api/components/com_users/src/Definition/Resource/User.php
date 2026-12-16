@@ -53,7 +53,7 @@ final class User extends BaseResource
     public string $password = '';
 
     // The web services repeat the password themselves when a user is created, but not when one is updated. The
-    // property goes once the fix in the core is in the project.
+    // property goes once joomla/joomla-cms#49134 is in the project.
     #[Description('The new password once more. An update that names password is refused without it.')]
     #[Hidden([OperationType::READ, OperationType::LIST, OperationType::CREATE])]
     public string $password2 = '';
