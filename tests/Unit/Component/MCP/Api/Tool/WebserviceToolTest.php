@@ -2,6 +2,7 @@
 
 namespace Joomla\Tests\Unit\Component\MCP\Api\Tool;
 
+use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
@@ -9,6 +10,7 @@ use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatc
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\WebserviceTool;
+use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 
 final class WebserviceToolTest extends TestCase
@@ -29,7 +31,7 @@ final class WebserviceToolTest extends TestCase
 
     private function tool(int $operationIndex, OperationResult $result): WebserviceTool
     {
-        $operation = (new OperationCompiler())->compile(ArticlesController::class)[$operationIndex];
+        $operation = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[$operationIndex];
 
         return new WebserviceTool($operation, $this->dispatcherReturning($result));
     }
@@ -65,7 +67,7 @@ final class WebserviceToolTest extends TestCase
     public function testASingleResourceIsReportedAsIs(): void
     {
         $article = ['id' => 7, 'title' => 'Example'];
-        $result  = $this->tool(1, new OperationResult(200, $article))->execute([]);
+        $result  = $this->tool(1, new OperationResult(200, $article))->execute(['id' => 7]);
 
         self::assertSame($article, $result->getStructuredContent());
     }
@@ -80,7 +82,7 @@ final class WebserviceToolTest extends TestCase
 
     public function testThePagingMetaOfAListIsReportedNextToItsItems(): void
     {
-        $result = $this->tool(0, new OperationResult(200, [['id' => 1]], 'application/json', ['total-pages' => 6]))->execute([]);
+        $result = $this->tool(0, new OperationResult(200, [['id' => 1]], ['total-pages' => 6]))->execute([]);
 
         self::assertSame(['items' => [['id' => 1]], 'meta' => ['total-pages' => 6]], $result->getStructuredContent());
     }
@@ -91,5 +93,31 @@ final class WebserviceToolTest extends TestCase
 
         self::assertArrayHasKey('meta', $schema['properties']);
         self::assertSame(['items'], $schema['required']);
+    }
+
+    public function testEveryToolIsOfferedWhateverTheUserMayDo(): void
+    {
+        // A client reads the list once, and permissions on single records cannot be known here.
+        $user = $this->createStub(User::class);
+        $user->method('authorise')->willReturn(false);
+
+        foreach ([0, 1, 2, 3, 4] as $index) {
+            self::assertTrue($this->tool($index, new OperationResult(200, []))->isAuthorised($user));
+        }
+    }
+
+    public function testPermissionsAreLeftToTheWebService(): void
+    {
+        // The tool asks for no permission itself: the dispatcher of the web service does, for every call.
+        $operation  = (new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content']))[0];
+        $dispatcher = $this->createMock(WebserviceDispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatch')->willReturn(
+            new OperationResult(403, ['errors' => [['status' => '403', 'title' => 'Forbidden', 'detail' => 'Not allowed']]]),
+        );
+
+        $result = (new WebserviceTool($operation, $dispatcher))->execute([]);
+
+        self::assertTrue($result->isError());
+        self::assertStringContainsString('Not allowed', $result->getContent()[0]->text);
     }
 }

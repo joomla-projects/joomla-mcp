@@ -11,6 +11,7 @@
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation;
 
 use Joomla\CMS\WebService\Operation\OperationDefinition;
+use Joomla\CMS\WebService\Operation\OperationType;
 
 /**
  * Maps canonical MCP-style arguments to REST path, query and request-body input.
@@ -34,10 +35,22 @@ final class OperationArgumentMapper
         foreach ($operation->pathParameters as $transportName => $parameter) {
             $argumentName = $parameter['argument'] ?? $transportName;
 
-            if (\array_key_exists($argumentName, $arguments)) {
-                $path[$transportName]    = $arguments[$argumentName];
-                $consumed[$argumentName] = true;
+            // A path parameter says which record or which context is meant; there is no operation that can do without.
+            if (!\array_key_exists($argumentName, $arguments)) {
+                throw new \InvalidArgumentException(\sprintf('Argument %s is required.', $argumentName));
             }
+
+            $allowed = $parameter['schema']['enum'] ?? null;
+
+            // A context value no route provides must not get through to the controller.
+            if (\is_array($allowed) && !\in_array($arguments[$argumentName], $allowed, true)) {
+                throw new \InvalidArgumentException(
+                    \sprintf('Argument %s must be one of: %s.', $argumentName, implode(', ', $allowed)),
+                );
+            }
+
+            $path[$transportName]    = $arguments[$argumentName];
+            $consumed[$argumentName] = true;
         }
 
         foreach ($operation->queryParameters as $transportName => $parameter) {
@@ -55,7 +68,7 @@ final class OperationArgumentMapper
 
         // A create sends every field, defaulting the ones the caller omitted, the way the administrator form does; a
         // partial update sends only what the caller supplied.
-        $applyDefaults = $operation->method === 'POST';
+        $applyDefaults = $operation->requestType === OperationType::CREATE;
 
         foreach ($operation->requestBodySchema['properties'] ?? [] as $name => $schema) {
             if (\array_key_exists($name, $arguments)) {

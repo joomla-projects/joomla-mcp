@@ -16,7 +16,7 @@ namespace Joomla\Component\MCP\Api\Auth;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-use Joomla\Component\MCP\Administrator\Model\McpModel;
+use Joomla\Component\MCP\Administrator\Model\ClientModel;
 
 /**
  * OAuth service for MCP server authentication
@@ -28,11 +28,11 @@ class StaticTokenAuthService implements AuthServiceInterface
     /**
      * Constructor.
      *
-     * @param McpModel $tokenModel Access token model
+     * @param ClientModel $tokenModel Access token model
      *
      * @since __DEPLOY_VERSION__
      */
-    public function __construct(private readonly McpModel $tokenModel)
+    public function __construct(private readonly ClientModel $tokenModel)
     {
     }
 
@@ -40,21 +40,20 @@ class StaticTokenAuthService implements AuthServiceInterface
      * Validate an access token
      *
      * @param string|null $token Access token
-     * @return TokenInfo|null  The token information. Null if the token is invalid or expired.
-     * @throws \DateMalformedStringException
+     * @return ClientConnection|null  The client the token belongs to. Null if the token is invalid or expired.
      */
-    public function validateToken(?string $token): ?TokenInfo
+    public function validateToken(?string $token): ?ClientConnection
     {
         if ($token === null) {
             return null;
         }
 
-        $tokenInfo = $this->tokenModel->getByToken($token);
+        $record = $this->tokenModel->getByToken($token);
 
-        if ($tokenInfo === null) {
+        if ($record === null) {
             return null;
         }
 
-        return TokenInfo::fromArray($tokenInfo);
+        return ClientConnection::fromRecord($record);
     }
 }

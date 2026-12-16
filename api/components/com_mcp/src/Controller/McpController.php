@@ -16,7 +16,7 @@ namespace Joomla\Component\MCP\Api\Controller;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-use Joomla\CMS\Event\MCP\InitialiseMCPServerEvent;
+use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\Component\MCP\Api\Core\AbilityRegistry;
@@ -101,8 +101,12 @@ final class McpController extends BaseController
         $abilities = new AbilityRegistry($this->logger);
 
         PluginHelper::importPlugin('mcp');
-        $event = new InitialiseMCPServerEvent($abilities);
+        $event = new RegisterAbilitiesEvent();
         $this->getDispatcher()->dispatch($event->getName(), $event);
+
+        foreach ($event->getAbilities() as $ability) {
+            $abilities->addAbility($ability);
+        }
 
         return $abilities;
     }

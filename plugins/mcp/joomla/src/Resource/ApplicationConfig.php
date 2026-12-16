@@ -6,11 +6,18 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Resource\ResourceResult;
+use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\Component\Config\Api\Definition\Resource\ApplicationConfig as ConfigDTO;
 
 class ApplicationConfig implements ResourceInterface
 {
+    public function isAuthorised(User $user): bool
+    {
+        // Global configuration is restricted to super users in the backend.
+        return $user->authorise('core.admin');
+    }
+
     public function getName(): string
     {
         return "applicationConfig";

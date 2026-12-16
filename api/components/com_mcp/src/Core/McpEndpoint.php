@@ -17,6 +17,8 @@ namespace Joomla\Component\MCP\Api\Core;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\MCP\Prompt\PromptInterface;
+use Joomla\CMS\MCP\Prompt\PromptResult;
 use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Resource\ResourceResult;
 use Joomla\CMS\MCP\Resource\ResourceTemplateInterface;
@@ -26,6 +28,7 @@ use Joomla\CMS\User\CurrentUserTrait;
 use Joomla\CMS\User\User;
 use Joomla\Component\MCP\Api\Auth\AuthServiceInterface;
 use Joomla\Component\MCP\Api\Exception\AbilityNotFoundException;
+use Joomla\Registry\Registry;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\Stream;
@@ -33,12 +36,14 @@ use Mcp\Server\HttpServerRunner;
 use Mcp\Server\McpServerException;
 use Mcp\Server\Server;
 use Mcp\Server\Transport\Http\BufferedIo;
-use Mcp\Server\Transport\Http\FileSessionStore;
 use Mcp\Server\Transport\Http\HttpMessage;
 use Mcp\Types\CallToolResult;
+use Mcp\Types\GetPromptResult;
+use Mcp\Types\ListPromptsResult;
 use Mcp\Types\ListResourcesResult;
 use Mcp\Types\ListResourceTemplatesResult;
 use Mcp\Types\ListToolsResult;
+use Mcp\Types\Prompt;
 use Mcp\Types\ReadResourceResult;
 use Mcp\Types\Resource;
 use Mcp\Types\ResourceTemplate;
@@ -68,11 +73,6 @@ class McpEndpoint
      * @param array           $config          Configuration. Possible keys:
      *                        - logger: Logger instance, defaults to NullLogger
      *                        - server_name: Server name, defaults to 'Joomla MCP Server'
-     *                        - session_timeout: Session timeout in seconds, defaults to 1800
-     *                        - max_queue_size: Maximum queue size, defaults to 500
-     *                        - enable_sse: Enable Server-Sent Events, defaults to false
-     *                        - shared_hosting: Enable shared hosting mode, defaults to false
-     *                        - tmp_dir: Temporary directory, defaults to JPATH_ROOT . '/tmp'
      *
      * @since  __DEPLOY_VERSION__
      */
@@ -121,16 +121,29 @@ class McpEndpoint
 
             $this->logger->debug("MCP: Token received");
 
-            $tokenInfo = $this->authService->validateToken($token);
+            $clientConnection = $this->authService->validateToken($token);
 
-            if ($tokenInfo === null) {
+            if ($clientConnection === null) {
                 $this->logger->error("MCP: Token validation failed");
 
                 return $this->createUnauthorizedResponse('Invalid or expired token');
             }
 
-            $this->logger->info("MCP: Token validation successful for user: " . $tokenInfo->userid);
-            $user = new User($tokenInfo->userid);
+            $this->logger->info(\sprintf(
+                'MCP: Authenticated as client %d (%s), acting as user %d',
+                $clientConnection->id,
+                $clientConnection->name,
+                $clientConnection->userId,
+            ));
+            $user = new User($clientConnection->userId);
+
+            // A token outlives changes to its user, so a deleted or blocked user must not get in with it.
+            if (!$user->id || $user->block) {
+                $this->logger->error('MCP: Token belongs to a missing or blocked user: ' . $clientConnection->userId);
+
+                return $this->createUnauthorizedResponse('Invalid or expired token');
+            }
+
             $this->setCurrentUser($user);
             Factory::getApplication()->loadIdentity($user);
             Factory::getSession()->set('user', $user);
@@ -138,19 +151,14 @@ class McpEndpoint
             $server = new Server($this->config['server_name'] ?? 'Joomla MCP Server');
 
             // Register handlers
-            $this->registerAbilities($server, $this->abilityRegistry);
+            $this->registerAbilities($server, $this->abilityRegistry->forUser($user), $clientConnection->params);
 
-            // Configure HTTP options
-            $httpOptions = [
-                'session_timeout' => $this->config['session_timeout'] ?? 1800, // 30 minutes
-                'max_queue_size'  => $this->config['max_queue_size'] ?? 500,
-                'enable_sse'      => $this->config['enable_sse'] ?? false,
-                'shared_hosting'  => $this->config['shared_hosting'] ?? false,
-            ];
-
-            $sessionStore = new FileSessionStore(
-                ($this->config['tmp_dir'] ?? JPATH_ROOT . '/tmp') . '/mcp_sessions'
-            );
+            /**
+             * Clients of the handshake era send a session id, but nothing is kept between requests:
+             * the store answers every id with an initialized session of the revision the request names.
+             * Without the header the specification tells a server to assume 2025-03-26.
+             */
+            $sessionStore = new StatelessSessionStore($request->getHeader('MCP-Protocol-Version') ?? '2025-03-26');
 
             // The SDK would normally write status, headers and body directly to PHP's
             // output (header(), echo). BufferedIo captures the writes in memory so
@@ -160,22 +168,13 @@ class McpEndpoint
             $runner = new HttpServerRunner(
                 $server,
                 $server->createInitializationOptions(),
-                $httpOptions,
+                ['enable_sse' => false],
                 null,
                 $sessionStore,
                 $io
             );
 
-            // Suppress warnings/notices from MCP SDK to prevent deprecation issues
-            $oldErrorReporting = error_reporting(E_ERROR | E_PARSE);
-
-            try {
-                $response = $runner->handleRequest($request);
-                $runner->sendResponse($response);
-            } finally {
-                // Restore error reporting
-                error_reporting($oldErrorReporting);
-            }
+            $runner->sendResponse($runner->handleRequest($request));
 
             // Forward the captured transport headers (Mcp-Session-Id, Content-Type, ...)
             $responseHeaders = [];
@@ -227,22 +226,27 @@ class McpEndpoint
      *
      * @param Server          $server          Server instance
      * @param AbilityRegistry $abilityRegistry Ability registry
+     * @param Registry        $clientParams    Client parameters
      *
      * @return  void
      *
      * @since   __DEPLOY_VERSION__
      */
-    private function registerAbilities(Server $server, AbilityRegistry $abilityRegistry): void
+    private function registerAbilities(Server $server, AbilityRegistry $abilityRegistry, Registry $clientParams = new Registry()): void
     {
         // Register tool/list handler
-        $server->registerHandler('tools/list', function () use ($abilityRegistry) {
-            return $this->toListToolsResult($abilityRegistry->getTools());
+        $server->registerHandler('tools/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListToolsResult($abilityRegistry->getTools(), $clientParams);
         });
 
         // Register tool/call handler
-        $server->registerHandler('tools/call', function ($params) use ($abilityRegistry) {
+        $server->registerHandler('tools/call', function ($params) use ($abilityRegistry, $clientParams) {
             $toolName  = $params->name;
             $arguments = $params->arguments;
+
+            if (!$this->allows('tools', $toolName, $clientParams)) {
+                throw McpServerException::unknownTool($toolName);
+            }
 
             try {
                 $tool = $abilityRegistry->getTool($toolName);
@@ -254,28 +258,84 @@ class McpEndpoint
         });
 
         // Register resources/list handler
-        $server->registerHandler('resources/list', function () use ($abilityRegistry) {
-            return $this->toListResourcesResult($abilityRegistry->getResources());
+        $server->registerHandler('resources/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListResourcesResult(array_filter(
+                $abilityRegistry->getResources(),
+                fn ($resource) => $this->allows('resources', $resource->getUri(), $clientParams),
+            ));
         });
 
         // Register resources/read handler
-        $server->registerHandler('resources/read', function ($params) use ($server, $abilityRegistry) {
+        $server->registerHandler('resources/read', function ($params) use ($server, $abilityRegistry, $clientParams) {
+            $unknown = static function () use ($server, $params): McpServerException {
+                $modern = $server->getSession()?->clientSupportsFeature('resource_not_found_invalid_params') ?? false;
+
+                return McpServerException::unknownResource($params->uri, $modern);
+            };
+
             try {
                 $resource = $abilityRegistry->getResource($params->uri);
             } catch (AbilityNotFoundException) {
-                $modern = $server->getSession()?->clientSupportsFeature('resource_not_found_invalid_params') ?? false;
-                throw McpServerException::unknownResource($params->uri, $modern);
+                // Not a fixed resource; a template may cover the URI.
+                $resource = null;
             }
 
-            return $this->toReadResourceResult($resource->read());
+            if ($resource !== null) {
+                if (!$this->allows('resources', $resource->getUri(), $clientParams)) {
+                    throw $unknown();
+                }
+
+                return $this->toReadResourceResult($resource->read());
+            }
+
+            try {
+                [$template, $variables] = $abilityRegistry->matchResourceTemplate($params->uri);
+            } catch (AbilityNotFoundException) {
+                throw $unknown();
+            }
+
+            // A template is selected by its URI template, whatever URI it is read with.
+            if (!$this->allows('resources', $template->getUriTemplate(), $clientParams)) {
+                throw $unknown();
+            }
+
+            return $this->toReadResourceResult($template->read($params->uri, $variables));
         });
 
         // Register resources/templates/list handler
-        $server->registerHandler('resources/templates/list', function () use ($abilityRegistry) {
-            return $this->toListResourceTemplatesResult($abilityRegistry->getResourceTemplates());
+        $server->registerHandler('resources/templates/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListResourceTemplatesResult(array_filter(
+                $abilityRegistry->getResourceTemplates(),
+                fn ($template) => $this->allows('resources', $template->getUriTemplate(), $clientParams),
+            ));
+        });
+
+        // Register prompts/list handler
+        $server->registerHandler('prompts/list', function () use ($abilityRegistry, $clientParams) {
+            return $this->toListPromptsResult(array_filter(
+                $abilityRegistry->getPrompts(),
+                fn ($prompt) => $this->allows('prompts', $prompt->getName(), $clientParams),
+            ));
+        });
+
+        // Register prompts/get handler
+        $server->registerHandler('prompts/get', function ($params) use ($abilityRegistry, $clientParams) {
+            if (!$this->allows('prompts', $params->name, $clientParams)) {
+                throw McpServerException::unknownPrompt($params->name);
+            }
+
+            try {
+                $prompt = $abilityRegistry->getPrompt($params->name);
+            } catch (AbilityNotFoundException) {
+                throw McpServerException::unknownPrompt($params->name);
+            }
+
+            // The SDK hands the arguments over as an object with one property per argument.
+            $arguments = json_decode(json_encode($params->arguments ?? []), true) ?: [];
+
+            return $this->toGetPromptResult($prompt->get($arguments));
         });
     }
-
 
     /**
      * Convert a tool result to the SDK wire format
@@ -302,6 +362,52 @@ class McpEndpoint
     }
 
     /**
+     * Convert a prompt result to the SDK wire format
+     *
+     * @param PromptResult $result The prompt result
+     *
+     * @return  GetPromptResult
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function toGetPromptResult(PromptResult $result): GetPromptResult
+    {
+        $data = ['messages' => array_map(static fn ($message) => $message->toArray(), $result->getMessages())];
+
+        if ($result->getDescription() !== null) {
+            $data['description'] = $result->getDescription();
+        }
+
+        return GetPromptResult::fromResponseData($data);
+    }
+
+    /**
+     * Convert registered prompts to the SDK wire format
+     *
+     * @param PromptInterface[] $prompts The registered prompts
+     *
+     * @return  ListPromptsResult
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function toListPromptsResult(array $prompts): ListPromptsResult
+    {
+        $definitions = array_map(
+            static fn ($prompt) => [
+                'name'        => $prompt->getName(),
+                'title'       => $prompt->getTitle(),
+                'description' => $prompt->getDescription(),
+                'arguments'   => $prompt->getArguments(),
+            ],
+            $prompts
+        );
+
+        return ListPromptsResult::fromResponseData(
+            ['prompts' => $this->validDefinitions(Prompt::class, $definitions)]
+        );
+    }
+
+    /**
      * Convert a resource result to the SDK wire format
      *
      * @param ResourceResult $result The resource result
@@ -321,38 +427,69 @@ class McpEndpoint
     /**
      * Convert registered tools to the SDK wire format
      *
-     * @param ToolInterface[] $tools The registered tools
+     * @param ToolInterface[] $tools        The registered tools
+     * @param Registry        $clientParams Client parameters
      *
      * @return  ListToolsResult
      *
      * @since   __DEPLOY_VERSION__
      */
-    private function toListToolsResult(array $tools): ListToolsResult
+    private function toListToolsResult(array $tools, Registry $clientParams = new Registry()): ListToolsResult
     {
         $definitions = [];
 
         foreach ($tools as $tool) {
+            if (!$this->allows('tools', $tool->getName(), $clientParams)) {
+                continue;
+            }
+
             $definition = [
-                'name' => $tool->getName(),
                 // Spread the entire schema (description, inputSchema, annotations)
                 ...$tool->getSchema(),
+                'name' => $tool->getName(),
             ];
 
-            // Validate each entry through the SDK so one invalid tool cannot fail the whole list.
-            try {
-                Tool::fromArray($definition)->validate();
-            } catch (\InvalidArgumentException $e) {
-                $this->logger->warning(
-                    \sprintf('MCP: Skipping invalid tool (name="%s"): %s', $tool->getName(), $e->getMessage())
-                );
-
-                continue;
+            if ($clientParams->get('exclude_descriptions', false)) {
+                unset($definition['description']);
             }
 
             $definitions[] = $definition;
         }
 
-        return ListToolsResult::fromResponseData(['tools' => $definitions]);
+        return ListToolsResult::fromResponseData(['tools' => $this->validDefinitions(Tool::class, $definitions)]);
+    }
+
+    /**
+     * Check whether a client may discover or use an ability.
+     *
+     * @param string   $kind         The kind of ability: tools, resources or prompts
+     * @param string   $key          What the ability is selected by: the name of a tool or prompt, the URI of a
+     *                               resource or the URI template of a resource template
+     * @param Registry $clientParams Client parameters
+     *
+     * @return  boolean
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function allows(string $kind, string $key, Registry $clientParams): bool
+    {
+        // Clients without saved settings retain their existing access.
+        $mode     = $clientParams->get($kind . '_mode', 'exclude');
+        $selected = $clientParams->get($kind, []);
+
+        if (!\in_array($mode, ['include', 'exclude'], true) || !\is_array($selected) || !array_is_list($selected)) {
+            return false;
+        }
+
+        foreach ($selected as $entry) {
+            if (!\is_string($entry) || $entry === '') {
+                return false;
+            }
+        }
+
+        $isSelected = \in_array($key, $selected, true);
+
+        return $mode === 'include' ? $isSelected : !$isSelected;
     }
 
     /**
@@ -366,37 +503,18 @@ class McpEndpoint
      */
     private function toListResourcesResult(array $resources): ListResourcesResult
     {
-        $definitions = [];
-
-        foreach ($resources as $resource) {
-            $definition = [
+        $definitions = array_map(
+            static fn ($resource) => [
                 'uri'         => $resource->getUri(),
                 'name'        => $resource->getName(),
                 'title'       => $resource->getTitle(),
                 'description' => $resource->getDescription(),
                 'mimeType'    => $resource->getMimeType(),
-            ];
+            ],
+            $resources
+        );
 
-            // Validate each entry through the SDK so one invalid resource cannot fail the whole list.
-            try {
-                Resource::fromArray($definition)->validate();
-            } catch (\InvalidArgumentException $e) {
-                $this->logger->warning(
-                    \sprintf(
-                        'MCP: Skipping invalid resource (uri="%s", name="%s"): %s',
-                        $resource->getUri(),
-                        $resource->getName(),
-                        $e->getMessage()
-                    )
-                );
-
-                continue;
-            }
-
-            $definitions[] = $definition;
-        }
-
-        return ListResourcesResult::fromResponseData(['resources' => $definitions]);
+        return ListResourcesResult::fromResponseData(['resources' => $this->validDefinitions(Resource::class, $definitions)]);
     }
 
     /**
@@ -410,26 +528,45 @@ class McpEndpoint
      */
     private function toListResourceTemplatesResult(array $templates): ListResourceTemplatesResult
     {
-        $definitions = [];
-
-        foreach ($templates as $template) {
-            $definition = [
+        $definitions = array_map(
+            static fn ($template) => [
                 'name'        => $template->getName(),
                 'uriTemplate' => $template->getUriTemplate(),
                 'title'       => $template->getTitle(),
                 'description' => $template->getDescription(),
                 'mimeType'    => $template->getMimeType(),
-            ];
+            ],
+            $templates
+        );
 
-            // Validate each entry through the SDK so one invalid template cannot fail the whole list.
+        return ListResourceTemplatesResult::fromResponseData(
+            ['resourceTemplates' => $this->validDefinitions(ResourceTemplate::class, $definitions)]
+        );
+    }
+
+    /**
+     * Drop the definitions the SDK rejects, so one invalid ability cannot fail the whole list
+     *
+     * @param class-string $type        The SDK type the definitions are validated as
+     * @param array[]      $definitions The definitions in wire format
+     *
+     * @return  array[]  The valid definitions
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function validDefinitions(string $type, array $definitions): array
+    {
+        $valid = [];
+
+        foreach ($definitions as $definition) {
             try {
-                ResourceTemplate::fromArray($definition)->validate();
+                $type::fromArray($definition)->validate();
             } catch (\InvalidArgumentException $e) {
                 $this->logger->warning(
                     \sprintf(
-                        'MCP: Skipping invalid resource template (name="%s", uriTemplate="%s"): %s',
-                        $template->getName(),
-                        $template->getUriTemplate(),
+                        'MCP: Skipping invalid %s (%s): %s',
+                        $type,
+                        json_encode(array_intersect_key($definition, ['name' => 1, 'uri' => 1, 'uriTemplate' => 1])),
                         $e->getMessage()
                     )
                 );
@@ -437,10 +574,10 @@ class McpEndpoint
                 continue;
             }
 
-            $definitions[] = $definition;
+            $valid[] = $definition;
         }
 
-        return ListResourceTemplatesResult::fromResponseData(['resourceTemplates' => $definitions]);
+        return $valid;
     }
 
     /**

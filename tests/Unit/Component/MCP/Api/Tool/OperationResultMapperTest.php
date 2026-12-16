@@ -15,6 +15,7 @@ use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResultMapper;
+use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,9 +23,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class OperationResultMapperTest extends TestCase
 {
-    private function operation(string $suffix): OperationDefinition
+    private function createOperation(string $suffix): OperationDefinition
     {
-        foreach ((new OperationCompiler())->compile(ArticlesController::class) as $operation) {
+        foreach ((new OperationCompiler())->compile(ArticlesController::class, ApiRoutes::createCrudRoutes('v1/content/articles', 'articles', ['component' => 'com_content'])) as $operation) {
             if (str_ends_with($operation->operationId, '.' . $suffix)) {
                 return $operation;
             }
@@ -52,7 +53,7 @@ final class OperationResultMapperTest extends TestCase
     public function testItFlattensAResourceAndConvertsItsIdentifier(): void
     {
         $result = (new OperationResultMapper())->map(
-            $this->operation('get'),
+            $this->createOperation('get'),
             new OperationResult(200, ['data' => $this->resource('42')]),
         );
 
@@ -73,7 +74,7 @@ final class OperationResultMapperTest extends TestCase
             ],
         ];
 
-        $result = (new OperationResultMapper())->map($this->operation('delete'), new OperationResult(409, $conflict));
+        $result = (new OperationResultMapper())->map($this->createOperation('delete'), new OperationResult(409, $conflict));
 
         self::assertFalse($result->isSuccessful());
         self::assertSame($conflict, $result->body);
@@ -82,7 +83,7 @@ final class OperationResultMapperTest extends TestCase
     public function testItConvertsStoredDatesToRfc3339(): void
     {
         // Joomla returns dates as Y-m-d H:i:s and a zero date for an unset one.
-        $result = (new OperationResultMapper())->map($this->operation('get'), new OperationResult(200, [
+        $result = (new OperationResultMapper())->map($this->createOperation('get'), new OperationResult(200, [
             'data' => $this->resource('3', [
                 'created'      => '2025-05-30 12:00:00',
                 'publish_up'   => null,
@@ -97,7 +98,7 @@ final class OperationResultMapperTest extends TestCase
 
     public function testItConvertsDatesInEveryRowOfACollection(): void
     {
-        $result = (new OperationResultMapper())->map($this->operation('list'), new OperationResult(200, [
+        $result = (new OperationResultMapper())->map($this->createOperation('list'), new OperationResult(200, [
             'data' => [
                 $this->resource('1', ['created' => '2025-01-07 08:15:00']),
                 $this->resource('2', ['created' => '2025-02-03 10:05:00']),
@@ -112,7 +113,7 @@ final class OperationResultMapperTest extends TestCase
     {
         // Joomla returns an unset object such as the images of an article as an empty list, and the category as a
         // relationship rather than an attribute.
-        $result = (new OperationResultMapper())->map($this->operation('get'), new OperationResult(200, [
+        $result = (new OperationResultMapper())->map($this->createOperation('get'), new OperationResult(200, [
             'data' => $this->resource(
                 '3',
                 ['images' => [], 'metadata' => [], 'urls' => [], 'tags' => []],
@@ -129,7 +130,7 @@ final class OperationResultMapperTest extends TestCase
 
     public function testItLeavesAListRowWithoutThePropertiesTheListHides(): void
     {
-        $result = (new OperationResultMapper())->map($this->operation('list'), new OperationResult(200, [
+        $result = (new OperationResultMapper())->map($this->createOperation('list'), new OperationResult(200, [
             'data' => [$this->resource('1', ['urls' => []])],
         ]));
 
@@ -138,7 +139,7 @@ final class OperationResultMapperTest extends TestCase
 
     public function testItKeepsThePagingMetaOfAList(): void
     {
-        $result = (new OperationResultMapper())->map($this->operation('list'), new OperationResult(200, [
+        $result = (new OperationResultMapper())->map($this->createOperation('list'), new OperationResult(200, [
             'data' => [],
             'meta' => ['total-pages' => 6],
         ]));
@@ -151,6 +152,6 @@ final class OperationResultMapperTest extends TestCase
     {
         $result = new OperationResult(204, null);
 
-        self::assertSame($result, (new OperationResultMapper())->map($this->operation('delete'), $result));
+        self::assertSame($result, (new OperationResultMapper())->map($this->createOperation('delete'), $result));
     }
 }

@@ -12,6 +12,8 @@ namespace Joomla\Component\Modules\Api\Controller;
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
 use Joomla\Component\Modules\Administrator\Model\SelectModel;
 use Joomla\Component\Modules\Api\View\Modules\JsonapiView;
 
@@ -24,6 +26,9 @@ use Joomla\Component\Modules\Api\View\Modules\JsonapiView;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(context: [
+    new ContextParameter('client_id', 'The application the modules belong to: 0 for the site, 1 for the administrator.'),
+])]
 class ModulesController extends ApiController
 {
     /**

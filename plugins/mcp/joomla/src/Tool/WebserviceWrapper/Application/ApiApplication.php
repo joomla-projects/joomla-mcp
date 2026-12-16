@@ -10,9 +10,11 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Application;
 
+use Joomla\CMS\Application\ActiveRouteAwareInterface;
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Document\JsonapiDocument;
 use Joomla\Input\Input;
+use Joomla\Registry\Registry;
 
 /**
  * Isolated API application context used while dispatching an internal web service request.
@@ -23,12 +25,12 @@ use Joomla\Input\Input;
  *
  * @since  __DEPLOY_VERSION__
  */
-final class ApiApplication extends CMSApplication
+final class ApiApplication extends CMSApplication implements ActiveRouteAwareInterface
 {
     /**
      * @since  __DEPLOY_VERSION__
      */
-    public function __construct(CMSApplication $parent, Input $input)
+    public function __construct(CMSApplication $parent, Input $input, private readonly Registry $activeRoute = new Registry())
     {
         $this->name     = 'api';
         $this->clientId = 3;
@@ -44,14 +46,18 @@ final class ApiApplication extends CMSApplication
         $this->loadIdentity($parent->getIdentity());
         $this->loadLanguage($parent->getLanguage());
 
-        if (method_exists($this, 'setDispatcher') && method_exists($parent, 'getDispatcher')) {
-            $this->setDispatcher($parent->getDispatcher());
-        }
+        $this->setDispatcher($parent->getDispatcher());
+        $this->setSession($parent->getSession());
+    }
 
-        if (method_exists($this, 'setSession') && method_exists($parent, 'getSession')) {
-            $this->setSession($parent->getSession());
-        }
-
+    /**
+     * The route of the web service this application dispatches, for the dispatchers that decide on access by it.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function getActiveRoute(): ?Registry
+    {
+        return $this->activeRoute;
     }
 
     /**

@@ -26,7 +26,6 @@ final readonly class OperationResult
     public function __construct(
         public int $statusCode,
         public mixed $body = null,
-        public string $mediaType = 'application/json',
         public ?array $meta = null,
     ) {
     }

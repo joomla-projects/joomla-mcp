@@ -11,6 +11,7 @@
 namespace Joomla\Component\Contact\Api\Controller;
 
 use Doctrine\Inflector\InflectorFactory;
+use Joomla\CMS\Categories\CategoryChangeTrait;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Event\Contact\SubmitContactEvent;
 use Joomla\CMS\Event\Contact\ValidateContactEvent;
@@ -32,6 +33,7 @@ use Joomla\CMS\String\PunycodeHelper;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\User\UserFactoryAwareInterface;
 use Joomla\CMS\User\UserFactoryAwareTrait;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\Component\Fields\Administrator\Helper\FieldsHelper;
 use Joomla\Registry\Registry;
 use PHPMailer\PHPMailer\Exception as phpMailerException;
@@ -46,8 +48,10 @@ use Tobscure\JsonApi\Exception\InvalidParameterException;
  *
  * @since  4.0.0
  */
+#[ResourceOperations]
 class ContactController extends ApiController implements UserFactoryAwareInterface, MailerFactoryAwareInterface, LanguageFactoryAwareInterface
 {
+    use CategoryChangeTrait;
     use UserFactoryAwareTrait;
     use MailerFactoryAwareTrait;
     use LanguageFactoryAwareTrait;
@@ -277,5 +281,70 @@ class ContactController extends ApiController implements UserFactoryAwareInterfa
         }
 
         return $sent;
+    }
+
+    /**
+     * Method to check if you can add a new record.
+     *
+     * Like in the administrator, the create permission is checked in the target category.
+     *
+     * @param   array  $data  An array of input data.
+     *
+     * @return  boolean
+     *
+     * @since   6.2.1
+     */
+    protected function allowAdd($data = [])
+    {
+        if (!$this->allowCategoryAdd($data)) {
+            return false;
+        }
+
+        return parent::allowAdd($data);
+    }
+
+    /**
+     * Method to check if you can edit an existing record.
+     *
+     * Like in the administrator, the edit permission is checked in the category of the record, because there is no
+     * asset tracking. Moving the record to another category requires the create permission in the target category.
+     *
+     * @param   array   $data  An array of input data.
+     * @param   string  $key   The name of the key for the primary key; default is id.
+     *
+     * @return  boolean
+     *
+     * @since   6.2.1
+     */
+    protected function allowEdit($data = [], $key = 'id')
+    {
+        if (!parent::allowEdit($data, $key)) {
+            return false;
+        }
+
+        $recordId = isset($data[$key]) ? (int) $data[$key] : 0;
+
+        if (!$recordId) {
+            return true;
+        }
+
+        $table = $this->getModel('contact')->getTable();
+
+        if (!$table->load($recordId)) {
+            return false;
+        }
+
+        $user     = $this->app->getIdentity();
+        $category = $this->option . '.category.' . (int) $table->catid;
+
+        if (!$user->authorise('core.edit', $category) && !($user->authorise('core.edit.own', $category) && $table->created_by == $user->id)) {
+            return false;
+        }
+
+        return $this->allowCategoryChange(
+            $table,
+            $recordId,
+            $this->input->get('data', json_decode($this->input->json->getRaw(), true), 'array')
+        );
     }
 }

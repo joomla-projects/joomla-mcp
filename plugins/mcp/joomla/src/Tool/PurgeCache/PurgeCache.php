@@ -6,9 +6,16 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
+use Joomla\CMS\User\User;
 
 class PurgeCache implements ToolInterface
 {
+    public function isAuthorised(User $user): bool
+    {
+        // The same permission the cache manager in the backend requires.
+        return $user->authorise('core.manage', 'com_cache');
+    }
+
     public function getName(): string
     {
         return "purgeCache";
@@ -17,6 +24,8 @@ class PurgeCache implements ToolInterface
     public function getSchema(): array
     {
         return [
+            "title"       => Text::_('PLG_MCP_JOOMLA_PURGE_CACHE_TITLE'),
+            "description" => Text::_('PLG_MCP_JOOMLA_PURGE_CACHE_DESC'),
             "inputSchema" => [
                 "type" => "object",
             ],

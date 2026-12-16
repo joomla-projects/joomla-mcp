@@ -10,17 +10,26 @@
 
 namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher;
 
-use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\Error\JsonApi\AuthenticationFailedExceptionHandler;
+use Joomla\CMS\Error\JsonApi\CheckinCheckoutExceptionHandler;
+use Joomla\CMS\Error\JsonApi\InvalidParameterExceptionHandler;
+use Joomla\CMS\Error\JsonApi\InvalidRouteExceptionHandler;
+use Joomla\CMS\Error\JsonApi\NotAcceptableExceptionHandler;
+use Joomla\CMS\Error\JsonApi\NotAllowedExceptionHandler;
+use Joomla\CMS\Error\JsonApi\ResourceNotFoundExceptionHandler;
+use Joomla\CMS\Error\JsonApi\SaveExceptionHandler;
+use Joomla\CMS\Error\JsonApi\SendEmailExceptionHandler;
 use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Application\ApiApplication;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Application\ApplicationClosed;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Input\WebserviceInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationInput;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResult;
-use Tobscure\JsonApi\Exception\InvalidParameterException;
+use Joomla\Registry\Registry;
+use Tobscure\JsonApi\ErrorHandler;
+use Tobscure\JsonApi\Exception\Handler\FallbackExceptionHandler;
 
 /**
  * Dispatches a compiled operation directly to its existing Joomla component controller and task.
@@ -55,8 +64,8 @@ class WebserviceDispatcher
 
         $source = $this->requestSource($operation, $input, $component);
 
-        $requestInput = new WebserviceInput($source, $input->body, $input->query, $operation->method);
-        $application  = new ApiApplication($parent, $requestInput);
+        $requestInput = new WebserviceInput($source, $input->body, $input->query, $operation->method, routeVariables: array_replace($operation->context, $input->path));
+        $application  = new ApiApplication($parent, $requestInput, $this->createActiveRoute($operation, $input, $component));
         $factoryState = $this->replaceFactoryState($application);
         $outputLevel  = ob_get_level();
         ob_start();
@@ -76,15 +85,12 @@ class WebserviceDispatcher
         }
 
         if ($exception !== null) {
-            return $this->exceptionResponse($exception, $parent);
+            return $this->createExceptionResult($exception, $parent);
         }
 
-        $headers    = $this->normaliseHeaders($application);
-        $statusCode = $this->statusCode($headers, $operation->successStatus);
-        $mediaType  = $this->mediaType($headers);
-        $body       = $this->responseBody($application, $output, $statusCode);
+        $statusCode = $this->statusCode($application, $operation->successStatus);
 
-        return new OperationResult($statusCode, $body, $mediaType);
+        return new OperationResult($statusCode, $this->responseBody($application, $output, $statusCode));
     }
 
     /**
@@ -104,7 +110,8 @@ class WebserviceDispatcher
         OperationInput $input,
         string $component,
     ): array {
-        $source               = array_replace_recursive($input->body, $input->query, $input->path);
+        // The context of the operation stands in for the defaults its route would have set.
+        $source               = array_replace_recursive($input->body, $input->query, $operation->context, $input->path);
         $source['data']       = $input->body;
         $source['option']     = $component;
         $source['controller'] = $operation->controller;
@@ -115,17 +122,40 @@ class WebserviceDispatcher
     }
 
     /**
+     * Describes the route of the operation the way the API application does for a request.
+     *
+     * The dispatchers of the web services read it to decide which permission a request needs: whether the route is
+     * public, and for a controller several components share, which of them is meant.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createActiveRoute(OperationDefinition $operation, OperationInput $input, string $component): Registry
+    {
+        $vars = array_replace($operation->context, $input->path, ['component' => $component, 'public' => $operation->public]);
+
+        return new Registry(['controller' => $operation->controller, 'task' => $operation->task, 'vars' => $vars]);
+    }
+
+    /**
+     * Makes the internal application the one Factory hands out, and returns the state to restore afterwards.
+     *
+     * Factory offers no setter, and models and helpers reach the application through it rather than through the
+     * controller, so the static properties are swapped for the duration of the dispatch.
+     *
+     * The document property is deprecated, but form fields and HTML helpers of the core still read the document
+     * from Factory. Until they stop, it has to be the one of the internal application, or they write into the
+     * document of the outer MCP request.
+     *
      * @return array{application: mixed, document: mixed}
      */
     private function replaceFactoryState(ApiApplication $application): array
     {
-        $state = [
-            'application' => self::readFactoryProperty('application'),
-            'document'    => self::readFactoryProperty('document'),
-        ];
+        // @phpstan-ignore staticProperty.deprecated
+        $state = ['application' => Factory::$application, 'document' => Factory::$document];
 
-        self::writeFactoryProperty('application', $application);
-        self::writeFactoryProperty('document', $application->getDocument());
+        Factory::$application = $application;
+        // @phpstan-ignore staticProperty.deprecated
+        Factory::$document = $application->getDocument();
 
         return $state;
     }
@@ -135,26 +165,9 @@ class WebserviceDispatcher
      */
     private function restoreFactoryState(array $state): void
     {
-        self::writeFactoryProperty('application', $state['application']);
-        self::writeFactoryProperty('document', $state['document']);
-    }
-
-    private static function readFactoryProperty(string $name): mixed
-    {
-        if (!property_exists(Factory::class, $name)) {
-            return null;
-        }
-
-        return (new \ReflectionProperty(Factory::class, $name))->getValue();
-    }
-
-    private static function writeFactoryProperty(string $name, mixed $value): void
-    {
-        if (!property_exists(Factory::class, $name)) {
-            return;
-        }
-
-        (new \ReflectionProperty(Factory::class, $name))->setValue(null, $value);
+        Factory::$application = $state['application'];
+        // @phpstan-ignore staticProperty.deprecated
+        Factory::$document = $state['document'];
     }
 
     private function cleanOutputBuffer(int $startingLevel): string
@@ -169,66 +182,24 @@ class WebserviceDispatcher
     }
 
     /**
-     * @return array<string, list<string>>
+     * Reads the status the controller set on the internal application, which is the last one it set.
      */
-    private function normaliseHeaders(ApiApplication $application): array
+    private function statusCode(ApiApplication $application, int $default): int
     {
-        $normalised = [];
-
-        if (!method_exists($application, 'getHeaders')) {
-            return $normalised;
-        }
+        $status = $default;
 
         foreach ($application->getHeaders() as $header) {
-            $name  = \is_array($header) ? ($header['name'] ?? null) : ($header->name ?? null);
-            $value = \is_array($header) ? ($header['value'] ?? null) : ($header->value ?? null);
-
-            if (!\is_string($name) || (!\is_scalar($value) && $value !== null)) {
-                continue;
-            }
-
-            $normalised[$name][] = (string) $value;
-        }
-
-        return $normalised;
-    }
-
-    /**
-     * @param array<string, list<string>> $headers
-     */
-    private function statusCode(array $headers, int $default): int
-    {
-        foreach ($headers as $name => $values) {
-            if (strtolower($name) !== 'status' || $values === []) {
-                continue;
-            }
-
-            if (preg_match('/\d{3}/', $values[array_key_last($values)], $matches) === 1) {
-                return (int) $matches[0];
+            if (strtolower($header['name']) === 'status' && preg_match('/\d{3}/', (string) $header['value'], $matches) === 1) {
+                $status = (int) $matches[0];
             }
         }
 
-        return $default;
-    }
-
-    /**
-     * @param array<string, list<string>> $headers
-     */
-    private function mediaType(array $headers): string
-    {
-        foreach ($headers as $name => $values) {
-            if (strtolower($name) !== 'content-type' || $values === []) {
-                continue;
-            }
-
-            return trim(explode(';', $values[array_key_last($values)], 2)[0]);
-        }
-
-        return 'application/vnd.api+json';
+        return $status;
     }
 
     private function responseBody(ApiApplication $application, string $output, int $statusCode): mixed
     {
+        // A controller that closes the application has echoed its own body instead of filling the document.
         if ($output !== '') {
             return $this->decodeJson($output);
         }
@@ -237,17 +208,7 @@ class WebserviceDispatcher
             return null;
         }
 
-        $document = $application->getDocument();
-
-        if (method_exists($document, 'toArray')) {
-            $body = $document->toArray();
-
-            return $body === [] ? null : $body;
-        }
-
-        $rendered = (string) $document;
-
-        return $rendered === '' ? null : $this->decodeJson($rendered);
+        return $application->getDocument()->toArray() ?: null;
     }
 
     private function decodeJson(string $body): mixed
@@ -259,12 +220,26 @@ class WebserviceDispatcher
         }
     }
 
-    private function exceptionResponse(\Throwable $exception, CMSApplication $parent): OperationResult
+    /**
+     * Reports an exception with the status a REST request would get, and with its reason.
+     *
+     * A caller can only correct a call when it is told what was wrong with it, so the message of the exception is
+     * passed on for every failure the caller caused. A failure of the server stays without details, unless the site
+     * is in debug mode.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function createExceptionResult(\Throwable $exception, CMSApplication $parent): OperationResult
     {
-        $status = $this->exceptionStatus($exception);
+        $status = $this->getExceptionStatus($exception, (bool) $parent->get('debug'));
         $detail = $status >= 500 && !(bool) $parent->get('debug')
             ? 'The internal Joomla API request failed.'
             : $exception->getMessage();
+
+        // Controllers of the API throw some refusals with a language key as their message. The web services answer
+        // these with a fixed title; a tool passes the reason on, so it has to be readable. Any other message comes
+        // back from the language as it went in.
+        $detail = $parent->getLanguage()->_($detail);
 
         return new OperationResult(
             $status,
@@ -272,7 +247,7 @@ class WebserviceDispatcher
                 'errors' => [
                     [
                         'status' => (string) $status,
-                        'title'  => $this->statusTitle($status),
+                        'title'  => $this->getStatusTitle($status),
                         'detail' => $detail,
                     ],
                 ],
@@ -280,31 +255,51 @@ class WebserviceDispatcher
         );
     }
 
-    private function exceptionStatus(\Throwable $exception): int
+    /**
+     * Finds the status the web services answer an exception with.
+     *
+     * The handlers are the ones of the JSON:API error renderer: a record that cannot be saved is a 400 even when the
+     * exception carries no code. An exception they do not know keeps its own code when that is a client error.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getExceptionStatus(\Throwable $exception, bool $debug): int
     {
-        $knownStatus = match (true) {
-            $exception instanceof NotAllowed                => 403,
-            $exception instanceof ResourceNotFound          => 404,
-            $exception instanceof InvalidParameterException => 400,
-            default                                         => null,
-        };
+        $status = 500;
 
-        if ($knownStatus !== null) {
-            return $knownStatus;
+        if ($exception instanceof \Exception) {
+            $handler = new ErrorHandler();
+            $handler->registerHandler(new InvalidRouteExceptionHandler());
+            $handler->registerHandler(new AuthenticationFailedExceptionHandler());
+            $handler->registerHandler(new NotAcceptableExceptionHandler());
+            $handler->registerHandler(new NotAllowedExceptionHandler());
+            $handler->registerHandler(new InvalidParameterExceptionHandler());
+            $handler->registerHandler(new ResourceNotFoundExceptionHandler());
+            $handler->registerHandler(new SaveExceptionHandler());
+            $handler->registerHandler(new CheckinCheckoutExceptionHandler());
+            $handler->registerHandler(new SendEmailExceptionHandler());
+            $handler->registerHandler(new FallbackExceptionHandler($debug));
+
+            $status = (int) $handler->handle($exception)->getStatus();
         }
 
         $code = (int) $exception->getCode();
 
-        return $code >= 400 && $code <= 599 ? $code : 500;
+        if ($status >= 500 && $code >= 400 && $code <= 499) {
+            return $code;
+        }
+
+        return $status >= 400 && $status <= 599 ? $status : 500;
     }
 
-    private function statusTitle(int $status): string
+    private function getStatusTitle(int $status): string
     {
         return match ($status) {
             400     => 'Bad Request',
             401     => 'Unauthorised',
             403     => 'Forbidden',
             404     => 'Not Found',
+            406     => 'Not Acceptable',
             409     => 'Conflict',
             422     => 'Unprocessable Content',
             default => $status >= 500 ? 'Internal Server Error' : 'API Error',

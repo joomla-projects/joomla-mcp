@@ -11,6 +11,7 @@ namespace Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper;
 
 use Joomla\CMS\MCP\Tool\ToolInterface;
 use Joomla\CMS\MCP\Tool\ToolResult;
+use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Operation\OperationDefinition;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationArgumentMapper;
@@ -47,7 +48,7 @@ final class WebserviceTool implements ToolInterface
             'title'       => $this->operation->title,
             'description' => $this->operation->description,
             'inputSchema' => $this->operation->inputSchema,
-            'annotations' => $this->operation->annotations,
+            'annotations' => $this->getAnnotations(),
         ];
 
         if ($this->operation->outputSchema !== null) {
@@ -59,13 +60,41 @@ final class WebserviceTool implements ToolInterface
         return $schema;
     }
 
+    /**
+     * Tells a client what kind of change the tool makes, as the operation describes itself.
+     *
+     * @return array<string, bool>
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    private function getAnnotations(): array
+    {
+        return [
+            'readOnlyHint'    => $this->operation->readOnly,
+            'destructiveHint' => $this->operation->destructive,
+            'idempotentHint'  => $this->operation->idempotent,
+        ];
+    }
+
+    /**
+     * A web service tool is offered whatever the user may do.
+     *
+     * A client reads the list of tools once, while permissions change and are often granted for single records only.
+     * So the list says nothing about them. The web service checks every call: its dispatcher for access to the
+     * component, its controller and model for the record.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function isAuthorised(User $user): bool
+    {
+        return true;
+    }
+
     public function execute(array $params): ToolResult
     {
         try {
-            $result = $this->resultMapper->map(
-                $this->operation,
-                $this->dispatcher->dispatch($this->operation, $this->argumentMapper->map($this->operation, $params)),
-            );
+            $input  = $this->argumentMapper->map($this->operation, $params);
+            $result = $this->resultMapper->map($this->operation, $this->dispatcher->dispatch($this->operation, $input));
 
             $structured = $this->structuredContent($result);
             $text       = $this->formatBody($structured ?? $result->body, $result->statusCode);

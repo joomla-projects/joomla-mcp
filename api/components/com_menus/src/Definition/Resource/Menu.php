@@ -10,24 +10,39 @@
 
 namespace Joomla\Component\Menus\Api\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
+use Joomla\CMS\WebService\Operation\OperationType;
 
-class Menu extends BaseResource
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
+
+/**
+ * A menu as the API reports and accepts it. A menu holds menu items; the items are a resource of their own.
+ *
+ * @since  __DEPLOY_VERSION__
+ */
+final class Menu extends BaseResource
 {
-    public function __construct(
-        #[Guarded]
-        public int $id,
-        public string $menutype,
-        public string $title,
-        public string $description,
-        public int $client_id,
-        #[Guarded]
-        public int $count_published,
-        #[Guarded]
-        public int $count_unpublished,
-        #[Guarded]
-        public int $count_trashed,
-    ) {
-    }
+    #[Guarded]
+    public int $id;
+
+    #[Description('The unique technical name of the menu, at most 24 characters. Menu items refer to their menu by it.')]
+    #[Required([OperationType::CREATE])]
+    #[Example('footer-menu')]
+    public string $menutype;
+
+    #[Required([OperationType::CREATE])]
+    #[Example('Footer menu')]
+    public string $title;
+
+    public string $description = '';
+
+    #[Description('The application the menu belongs to: 0 site, 1 administrator. It follows from the client_id argument of the tool.')]
+    #[Guarded]
+    public int $client_id;
 }
