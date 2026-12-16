@@ -12,8 +12,8 @@ Cypress.Commands.add('mcp_createClient', () => {
   return cy.task('queryDB', 'SELECT u.id, u.username FROM #__users u JOIN #__user_usergroup_map m ON m.user_id = u.id WHERE m.group_id = 8 ORDER BY u.id')
     .then((users) => cy.task(
       'queryDB',
-      'INSERT INTO #__mcp (client_name, client_token, user_id, username, capabilities, state, params, created, modified, created_by_alias)'
-      + ` VALUES ('automated test client', '${seed}', '${users[0].id}', '${users[0].username}', '', '1', '{}', '2023-01-01 20:00:00', '2023-01-01 20:00:00', '')`,
+      'INSERT INTO #__mcp (client_name, client_token, user_id, username, state, params, created, modified, created_by_alias)'
+      + ` VALUES ('automated test client', '${seed}', '${users[0].id}', '${users[0].username}', '1', '{}', '2023-01-01 20:00:00', '2023-01-01 20:00:00', '')`,
     ))
     .then((info) => cy.task('mcpClientToken', { id: info.insertId, seed }));
 });
