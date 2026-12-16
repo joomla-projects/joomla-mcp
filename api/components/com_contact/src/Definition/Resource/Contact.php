@@ -55,12 +55,23 @@ final class Contact extends BaseResource
     #[Guarded]
     public int $modified_by;
 
+    // The sentence on updates goes once joomla/joomla-cms#49132 is in the project: until then a PATCH without
+    // tags removes them.
     #[Description(
         'The tags of the contact. Write a list of tag identifiers. Reading returns an object that maps each tag'
-        . ' identifier to its title, or an empty list when there are no tags.'
+        . ' identifier to its title, or an empty list when there are no tags. Name them on every update: until the'
+        . ' fault in the web services is fixed, an update without them removes all tags.'
     )]
     #[Items('integer', [OperationType::CREATE, OperationType::UPDATE])]
     public array|object $tags = [];
+
+    #[Description(
+        'The display options of the contact, such as show_links and the names and addresses of its links (linka_name,'
+        . ' linka). An update that names them replaces all of them. They are stored but not reported.'
+    )]
+    #[Optional([OperationType::CREATE])]
+    #[Hidden([OperationType::READ, OperationType::LIST])]
+    public object $params;
 
     #[Description('The category of the contact, as a reference with type and id.')]
     #[Guarded]

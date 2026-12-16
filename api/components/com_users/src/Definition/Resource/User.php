@@ -16,6 +16,7 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Items;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
 use Joomla\CMS\WebService\Operation\OperationType;
@@ -50,6 +51,14 @@ final class User extends BaseResource
     #[Description('The new password in plain text. It is stored hashed and never returned.')]
     #[Hidden([OperationType::READ, OperationType::LIST])]
     public string $password = '';
+
+    #[Description(
+        'The personal settings of the user, such as editor, timezone, language and admin_language. An update changes'
+        . ' the settings it names and keeps the others. They are stored but not reported.'
+    )]
+    #[Optional([OperationType::CREATE])]
+    #[Hidden([OperationType::READ, OperationType::LIST])]
+    public object $params;
 
     #[Description(
         'The user groups the user belongs to. Writing takes a list of group identifiers and replaces the current '

@@ -58,11 +58,6 @@ class ClientTable extends Table implements VersionableTableInterface
     public $client_token = '';
 
     /**
-     * @var string
-     */
-    public $capabilities = '';
-
-    /**
      * Client settings, decoded on load and encoded before saving.
      *
      * @var    array|string
@@ -165,7 +160,7 @@ class ClientTable extends Table implements VersionableTableInterface
             $src['params'] = (string) $registry;
         }
 
-        foreach (['publish_up', 'publish_down', 'checked_out_time', 'reset', 'created', 'modified'] as $field) {
+        foreach (['checked_out_time', 'reset', 'created', 'modified'] as $field) {
             if (isset($src[$field]) && ($src[$field] === '' || $src[$field] === $this->getDatabase()->getNullDate())) {
                 $src[$field] = null;
             }
