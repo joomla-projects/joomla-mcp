@@ -12,7 +12,9 @@ namespace Joomla\Component\Config\Api\Definition\Resource;
 
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
+use Joomla\CMS\WebService\Operation\OperationType;
 
 class ApplicationConfig extends BaseResource
 {
@@ -74,6 +76,7 @@ class ApplicationConfig extends BaseResource
         #[Guarded]
         public string $dbsslca,
         #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
         public string $dbsslkey,
         #[Guarded]
         public string $dbsslcert,
@@ -101,6 +104,7 @@ class ApplicationConfig extends BaseResource
         public int $session_redis_server_port,
         public int $session_redis_persist,
         #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
         public string $session_redis_server_auth,
         public int $session_redis_server_db,
         #[Description("use 1 to enable session metadata, 0 for disabled")]
@@ -130,6 +134,7 @@ class ApplicationConfig extends BaseResource
         public string $redis_server_host,
         public int $redis_server_port,
         #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
         public string $redis_server_auth,
         public int $redis_server_db,
 
@@ -165,6 +170,7 @@ class ApplicationConfig extends BaseResource
         #[Guarded]
         public string $smtpuser,
         #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
         public string $smtppass,
         public string $smtphost,
         public int $smtpport,
@@ -186,6 +192,7 @@ class ApplicationConfig extends BaseResource
         #[Guarded]
         public string $proxy_user,
         #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
         public string $proxy_pass,
 
         // CORS Settings
@@ -206,6 +213,29 @@ class ApplicationConfig extends BaseResource
         // Behind Load Balancer
         #[Description("use 1 if behind load balancer, 0 for direct")]
         public int $behind_loadbalancer,
+
+        // Secrets. They are named here so that nothing takes them for unknown settings and passes them on: they are
+        // never written through this definition and never reported.
+        #[Description('The password of the database user.')]
+        #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
+        public string $password = '',
+        #[Description('The secret of the site, which signs its tokens.')]
+        #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
+        public string $secret = '',
+        #[Description('The client identifier for sending mail with OAuth2.')]
+        #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
+        public string $smtp_oauth2_client_id = '',
+        #[Description('The client secret for sending mail with OAuth2.')]
+        #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
+        public string $smtp_oauth2_client_secret = '',
+        #[Description('The refresh token for sending mail with OAuth2.')]
+        #[Guarded]
+        #[Hidden([OperationType::READ, OperationType::LIST])]
+        public string $smtp_oauth2_refresh_token = '',
     ) {
     }
 }
