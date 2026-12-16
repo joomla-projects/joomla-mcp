@@ -14,6 +14,7 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Items;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
@@ -57,6 +58,33 @@ final class Category extends BaseResource
 
     #[Description('The identifier of the view access level that is allowed to see this category.')]
     public int $access = 1;
+
+    // The web services store the following four but do not report them, so they can be written only.
+    #[Description('The meta description of the category. It is stored but not reported.')]
+    #[Hidden([OperationType::READ, OperationType::LIST])]
+    public string $metadesc = '';
+
+    #[Description('The meta keywords of the category, as a comma separated list. They are stored but not reported.')]
+    #[Hidden([OperationType::READ, OperationType::LIST])]
+    public string $metakey = '';
+
+    #[Description(
+        'The meta data of the category: author and robots. An update that names it replaces both. It is stored but'
+        . ' not reported.'
+    )]
+    #[Optional([OperationType::CREATE])]
+    #[Hidden([OperationType::READ, OperationType::LIST])]
+    public object $metadata;
+
+    // The sentence on updates goes once joomla/joomla-cms#49132 is in the project: until then a PATCH without
+    // tags removes them.
+    #[Description(
+        'The tags of the category, as a list of tag identifiers. They are stored but not reported. Name them on every'
+        . ' update: until the fault in the web services is fixed, an update without them removes all tags.'
+    )]
+    #[Items('integer')]
+    #[Hidden([OperationType::READ, OperationType::LIST])]
+    public array $tags = [];
 
     #[Description('The identifier of the parent category. Use 1 for a category at the top level.')]
     public int $parent_id = 1;

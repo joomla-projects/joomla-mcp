@@ -109,9 +109,12 @@ final class Newsfeed extends BaseResource
     #[Hidden([OperationType::LIST])]
     public string $description = '';
 
+    // The sentence on updates goes once joomla/joomla-cms#49132 is in the project: until then a PATCH without
+    // tags removes them.
     #[Description(
         'The tags of the news feed. Write a list of tag identifiers. Reading returns an object that maps each tag'
-        . ' identifier to its title, or an empty list when there are no tags.'
+        . ' identifier to its title, or an empty list when there are no tags. Name them on every update: until the'
+        . ' fault in the web services is fixed, an update without them removes all tags.'
     )]
     #[Hidden([OperationType::LIST])]
     #[Items('integer', [OperationType::CREATE, OperationType::UPDATE])]

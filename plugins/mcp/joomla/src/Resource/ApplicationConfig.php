@@ -8,6 +8,7 @@ use Joomla\CMS\MCP\Resource\ResourceInterface;
 use Joomla\CMS\MCP\Resource\ResourceResult;
 use Joomla\CMS\User\User;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\Component\Config\Api\Definition\Resource\ApplicationConfig as ConfigDTO;
 
 class ApplicationConfig implements ResourceInterface
@@ -45,16 +46,17 @@ class ApplicationConfig implements ResourceInterface
 
     /**
      * Get allowed field names from DTO using reflection (whitelist approach)
-     * Only returns fields that are defined in the DTO and NOT marked as #[Guarded]
+     * Only returns fields that are defined in the DTO and marked neither as #[Guarded] nor as #[Hidden]
+     *
+     * @return list<string>
      */
-    private function getAllowedFields(): array
+    public function getAllowedFields(): array
     {
         $reflection    = new \ReflectionClass(ConfigDTO::class);
         $allowedFields = [];
 
         foreach ($reflection->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
-            $attributes = $property->getAttributes(Guarded::class);
-            if (empty($attributes)) {
+            if ($property->getAttributes(Guarded::class) === [] && $property->getAttributes(Hidden::class) === []) {
                 $allowedFields[] = $property->getName();
             }
         }
