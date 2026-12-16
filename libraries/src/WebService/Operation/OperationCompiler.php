@@ -106,7 +106,7 @@ final class OperationCompiler
         $resource        = $convention['resource'];
         $collection      = $convention['collection'];
         $name            = $convention['operationPrefix'] . '.' . $task->getVerb();
-        $pathParameters  = $this->getPathParameters($route);
+        $pathParameters  = $this->getPathParameters($route, $resourceClass);
         $pathSchemas     = array_map(static fn (array $parameter) => $parameter['schema'], $pathParameters);
         $requestType     = $task->getRequestType();
         $responseType    = $task->getResponseType();
@@ -251,19 +251,28 @@ final class OperationCompiler
     /**
      * Describes the variables of a route as parameters of the operation.
      *
+     * The identifier is a number unless the resource declares it as text, as a language override does with its
+     * constant.
+     *
+     * @param class-string $resourceClass
+     *
      * @return array<string, array{argument: string, schema: array<string, mixed>, rule?: string}>
      *
      * @since  __DEPLOY_VERSION__
      */
-    private function getPathParameters(Route $route): array
+    private function getPathParameters(Route $route, string $resourceClass): array
     {
         $parameters = [];
         $rules      = $route->getRules();
+        $idType     = property_exists($resourceClass, 'id') ? (new \ReflectionProperty($resourceClass, 'id'))->getType() : null;
+        $idIsText   = $idType instanceof \ReflectionNamedType && $idType->getName() === 'string';
 
         foreach ($route->getRouteVariables() as $name) {
-            $schema = $name === 'id'
-                ? ['type' => 'integer', 'minimum' => 1, 'description' => 'The resource identifier.']
-                : ['type' => 'string'];
+            $schema = match (true) {
+                $name === 'id' && !$idIsText => ['type' => 'integer', 'minimum' => 1, 'description' => 'The resource identifier.'],
+                $name === 'id'               => ['type' => 'string', 'description' => 'The resource identifier.'],
+                default                      => ['type' => 'string'],
+            };
 
             $parameters[$name] = $this->parameter($name, $schema);
 
