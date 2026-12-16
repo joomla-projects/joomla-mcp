@@ -96,6 +96,25 @@ final class OperationResultMapperTest extends TestCase
         self::assertNull($result->body['publish_down']);
     }
 
+    public function testARecordBelongsToTheContextTheOperationWasCalledWith(): void
+    {
+        $result = (new OperationResultMapper())->map(
+            $this->createOperation('get'),
+            new OperationResult(200, ['data' => $this->resource('1', ['title' => 'News'])]),
+            ['language' => 'en-GB'],
+        );
+
+        // What the web service reports itself is kept
+        $reported = (new OperationResultMapper())->map(
+            $this->createOperation('get'),
+            new OperationResult(200, ['data' => $this->resource('1', ['language' => 'de-DE'])]),
+            ['language' => 'en-GB'],
+        );
+
+        self::assertSame('en-GB', $result->body['language']);
+        self::assertSame('de-DE', $reported->body['language']);
+    }
+
     public function testItConvertsDatesInEveryRowOfACollection(): void
     {
         $result = (new OperationResultMapper())->map($this->createOperation('list'), new OperationResult(200, [

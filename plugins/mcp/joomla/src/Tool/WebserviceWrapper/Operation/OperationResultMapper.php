@@ -34,7 +34,14 @@ final class OperationResultMapper
     ) {
     }
 
-    public function map(OperationDefinition $operation, OperationResult $result): OperationResult
+    /**
+     * @param array<string, string|int> $context The context the operation was called with, such as the extension of
+     *                                           categories. Every record that is reported belongs to it, also where
+     *                                           the web service does not say so, as in a list.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function map(OperationDefinition $operation, OperationResult $result, array $context = []): OperationResult
     {
         // Only a successful response carries a JSON:API document to unpack. An error response carries an error body
         // whose message must survive verbatim, so it is passed through untouched.
@@ -47,7 +54,7 @@ final class OperationResultMapper
         }
 
         $data = $result->body['data'];
-        $row  = fn (array $resource): array => $this->project($operation, $this->flatten($resource));
+        $row  = fn (array $resource): array => $this->project($operation, $this->flatten($resource) + $context);
         $body = array_is_list($data) ? array_map($row, $data) : $row($data);
         $meta = \is_array($result->body['meta'] ?? null) && $result->body['meta'] !== [] ? $result->body['meta'] : null;
 
