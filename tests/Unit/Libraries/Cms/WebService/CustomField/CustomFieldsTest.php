@@ -10,121 +10,96 @@
 
 namespace Joomla\Tests\Unit\Libraries\Cms\WebService\CustomField;
 
-use Joomla\CMS\WebService\Definition\CustomField\CustomFieldDefinition;
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
 use Joomla\CMS\WebService\Definition\Resource\ResourceHydrator;
-use Joomla\CMS\WebService\Definition\Resource\ResourceNormaliser;
 use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\OperationType;
+use Joomla\Component\Categories\Api\Definition\Resource\Category;
 use Joomla\Component\Content\Api\Definition\Resource\Article;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Test how a resource takes and reports the values of the custom fields of a site.
+ */
 final class CustomFieldsTest extends TestCase
 {
-    public function testAResourceDescribesTheFieldsOfTheSiteWithTheirTypes(): void
+    public function testTheValuesAreDescribedAsAnObjectOfAnything(): void
     {
-        $schema = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::UPDATE);
-        $fields = $schema['properties']['com_fields'];
+        foreach ([OperationType::CREATE, OperationType::UPDATE, OperationType::READ, OperationType::LIST] as $operationType) {
+            $schema = (new SchemaFactory())->create(Article::class, $operationType);
+            $fields = $schema['properties']['com_fields'];
 
-        self::assertSame(['type' => 'integer', 'minimum' => 1, 'maximum' => 5], $fields['properties']['rating']);
-        self::assertSame(['r', 'g'], $fields['properties']['colour']['enum']);
-        // A field that is created after a client read the description is accepted all the same.
-        self::assertTrue($fields['additionalProperties']);
-        // An update names the fields it changes, so none of them is required.
-        self::assertArrayNotHasKey('required', $fields);
-        self::assertArrayNotHasKey('required', $schema);
+            self::assertSame('object', $fields['type'], $operationType->name);
+            self::assertTrue($fields['additionalProperties']);
+            self::assertArrayNotHasKey('properties', $fields);
+            self::assertArrayNotHasKey('default', $fields);
+            self::assertStringContainsString('com_content.article', $fields['description']);
+        }
+
+        // A new record does not need them
+        self::assertNotContains('com_fields', (new SchemaFactory())->create(Article::class, OperationType::CREATE)['required']);
     }
 
-    public function testANewRecordNeedsTheRequiredFields(): void
+    public function testReportedValuesAreMovedIntoTheirPropertyAsTheyAre(): void
     {
-        $schema = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::CREATE);
-
-        self::assertSame(['isbn'], $schema['properties']['com_fields']['required']);
-        self::assertContains('com_fields', $schema['required']);
-    }
-
-    public function testAReportedFieldMayHaveNoValue(): void
-    {
-        $fields = (new SchemaFactory($this->createProvider()))->create(Article::class, OperationType::READ)['properties']['com_fields'];
-
-        self::assertSame(['integer', 'null'], $fields['properties']['rating']['type']);
-        self::assertSame(['r', 'g', null], $fields['properties']['colour']['enum']);
-        // A list without a value is an empty list.
-        self::assertSame('array', $fields['properties']['sizes']['type']);
-    }
-
-    public function testWithoutAProviderTheValuesAreAnObjectOfAnything(): void
-    {
-        $fields = (new SchemaFactory())->create(Article::class, OperationType::READ)['properties']['com_fields'];
-
-        self::assertSame(['type', 'additionalProperties', 'description'], array_keys($fields));
-    }
-
-    public function testReportedValuesAreMovedIntoTheirPropertyAndConverted(): void
-    {
-        // The web services report the values next to the fields of the article, as they are stored.
-        $row = [
-            'id'     => 7,
-            'title'  => 'An article',
-            'rating' => '3',
-            'colour' => ['g' => 'Green'],
-            'sizes'  => ['s' => 'Small', 'l' => 'Large'],
-            'isbn'   => '',
-            'photo'  => '{"imagefile":"images/a.png","alt_text":"A"}',
-        ];
+        // The web services report the values next to the fields of the record, in the form the fields store them
+        $row = ['id' => 7, 'title' => 'News', 'rating' => '4', 'sizes' => ['s', 'l'], 'unknown' => 'x'];
 
         $article = (new ResourceHydrator($this->createProvider()))->hydrate(Article::class, $row, OperationType::READ);
-        $data    = (new ResourceNormaliser())->normalise($article, OperationType::READ);
 
-        self::assertSame(
-            [
-                'rating' => 3,
-                'colour' => 'g',
-                'sizes'  => ['s', 'l'],
-                'isbn'   => '',
-                'photo'  => ['imagefile' => 'images/a.png', 'alt_text' => 'A'],
-            ],
-            $data['com_fields'],
-        );
-        self::assertArrayNotHasKey('rating', $data);
-        self::assertSame('An article', $data['title']);
+        self::assertSame(['rating' => '4', 'sizes' => ['s', 'l']], $article->toArray(OperationType::READ)['com_fields']);
     }
 
-    public function testARecordWithoutFieldsReportsAnEmptyObject(): void
+    public function testAFieldNamedLikeAFieldOfTheRecordIsNotTakenForACustomField(): void
     {
-        $article = (new ResourceHydrator($this->createStub(CustomFieldProviderInterface::class)))
-            ->hydrate(Article::class, ['id' => 7], OperationType::READ);
+        $article = (new ResourceHydrator($this->createProvider()))->hydrate(Article::class, ['id' => 7, 'title' => 'News'], OperationType::READ);
+        $data    = $article->toArray(OperationType::READ);
 
-        self::assertEquals(new \stdClass(), (new ResourceNormaliser())->normalise($article, OperationType::READ)['com_fields']);
+        self::assertSame('News', $data['title']);
+        self::assertEquals(new \stdClass(), $data['com_fields']);
     }
 
-    public function testAFieldWithoutAValueReportsNone(): void
+    public function testWithoutAProviderNoValuesAreReported(): void
     {
-        $convert = static function (mixed $value, array $schema): mixed {
-            return (new CustomFieldDefinition('a-field', $schema))->convertReportedValue($value);
-        };
+        $article = (new ResourceHydrator())->hydrate(Article::class, ['id' => 7, 'title' => 'News', 'rating' => '4'], OperationType::READ);
 
-        self::assertNull($convert('', ['type' => 'integer']));
-        self::assertNull($convert([], ['type' => 'string', 'enum' => ['a']]));
-        self::assertSame([], $convert('', ['type' => 'array', 'items' => ['type' => 'integer']]));
-        self::assertSame([2, 6], $convert(['2', '6'], ['type' => 'array', 'items' => ['type' => 'integer']]));
-        self::assertSame(12.5, $convert('12.5', ['type' => 'number']));
-        // The keys of options that look like numbers come back as text, as the schema lists them.
-        self::assertSame('1', $convert([1 => 'Yes'], ['type' => 'string', 'enum' => ['1', '0']]));
-        // A value without a described type is passed on as it is.
-        self::assertSame(['row0' => ['a' => 'b']], $convert(['row0' => ['a' => 'b']], []));
+        self::assertEquals(new \stdClass(), $article->toArray(OperationType::READ)['com_fields']);
+    }
+
+    public function testTheContextOfTheFieldsMayDependOnTheRecord(): void
+    {
+        $attribute = new CustomFields('{extension}.categories');
+
+        self::assertSame('com_content.categories', $attribute->getContext(['id' => 7, 'extension' => 'com_content']));
+        self::assertNull($attribute->getContext(['id' => 7]));
+        self::assertSame('com_content.article', (new CustomFields('com_content.article'))->getContext());
+    }
+
+    public function testACategoryReportsTheFieldsOfItsExtension(): void
+    {
+        $hydrator = new ResourceHydrator($this->createProvider());
+        $row      = ['id' => 7, 'title' => 'News', 'rating' => '4', 'region' => 'north'];
+
+        $content = $hydrator->hydrate(Category::class, $row + ['extension' => 'com_content'], OperationType::READ);
+        $contact = $hydrator->hydrate(Category::class, $row + ['extension' => 'com_contact'], OperationType::READ);
+        $unknown = $hydrator->hydrate(Category::class, $row, OperationType::READ);
+
+        self::assertSame(['rating' => '4'], $content->toArray(OperationType::READ)['com_fields']);
+        self::assertSame(['region' => 'north'], $contact->toArray(OperationType::READ)['com_fields']);
+        self::assertEquals(new \stdClass(), $unknown->toArray(OperationType::READ)['com_fields']);
     }
 
     private function createProvider(): CustomFieldProviderInterface
     {
+        $names = [
+            'com_content.article'    => ['rating', 'sizes', 'title'],
+            'com_content.categories' => ['rating'],
+            'com_contact.categories' => ['region'],
+        ];
+
         $provider = $this->createStub(CustomFieldProviderInterface::class);
-        $provider->method('getFields')->willReturnCallback(static fn (string $context): array => $context !== 'com_content.article' ? [] : [
-            'rating' => new CustomFieldDefinition('rating', ['type' => 'integer', 'minimum' => 1, 'maximum' => 5]),
-            'colour' => new CustomFieldDefinition('colour', ['type' => 'string', 'enum' => ['r', 'g']]),
-            'sizes'  => new CustomFieldDefinition('sizes', ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['s', 'l']]]),
-            'isbn'   => new CustomFieldDefinition('isbn', ['type' => 'string'], true),
-            'photo'  => new CustomFieldDefinition('photo', ['type' => 'object']),
-        ]);
+        $provider->method('getFieldNames')->willReturnCallback(static fn (string $context): array => $names[$context] ?? []);
 
         return $provider;
     }

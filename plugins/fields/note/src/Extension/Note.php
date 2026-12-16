@@ -67,19 +67,4 @@ final class Note extends FieldsPlugin implements SubscriberInterface
             $dom->parentNode->removeChild($dom);
         }
     }
-
-    /**
-     * Describes the value of the field in the schema of a web service resource, as it is written.
-     * A note shows a text in the form and stores no value.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  array  The schema; empty when the value is not described
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function getResourceSchema(object $field): array
-    {
-        return ['type' => 'null'];
-    }
 }

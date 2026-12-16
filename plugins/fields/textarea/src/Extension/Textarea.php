@@ -24,17 +24,4 @@ use Joomla\Event\SubscriberInterface;
  */
 final class Textarea extends FieldsPlugin implements SubscriberInterface
 {
-    /**
-     * Describes the value of the field in the schema of a web service resource, as it is written.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  array  The schema; empty when the value is not described
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function getResourceSchema(object $field): array
-    {
-        return ['type' => 'string'];
-    }
 }

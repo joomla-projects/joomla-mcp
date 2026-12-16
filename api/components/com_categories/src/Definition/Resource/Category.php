@@ -172,6 +172,8 @@ final class Category extends BaseResource
         'The values of the custom fields of the category, by the name of the field. Which fields exist depends on the'
         . ' extension: the tool that lists the fields names them for the context of the extension followed by'
         . ' .categories, such as com_content.categories. An update changes the fields it names and keeps the others.'
+        . ' Values are reported as the fields store them, which may differ from what is written: a list reports the'
+        . ' chosen options with their labels.'
     )]
     #[CustomFields('{extension}.categories')]
     public array $com_fields = [];

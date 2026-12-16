@@ -24,28 +24,4 @@ use Joomla\Event\SubscriberInterface;
  */
 final class Number extends FieldsPlugin implements SubscriberInterface
 {
-    /**
-     * Describes the value of the field in the schema of a web service resource, as it is written.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  array  The schema; empty when the value is not described
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function getResourceSchema(object $field): array
-    {
-        $params = $this->getFieldParams($field);
-        $schema = ['type' => 'number'];
-
-        if (is_numeric($params->get('min'))) {
-            $schema['minimum'] = (float) $params->get('min');
-        }
-
-        if (is_numeric($params->get('max'))) {
-            $schema['maximum'] = (float) $params->get('max');
-        }
-
-        return $schema;
-    }
 }

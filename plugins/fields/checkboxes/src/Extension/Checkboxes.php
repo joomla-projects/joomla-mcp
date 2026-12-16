@@ -76,18 +76,4 @@ final class Checkboxes extends FieldsListPlugin implements SubscriberInterface
             $field->apivalue[$field->value] = $options[$field->value];
         }
     }
-
-    /**
-     * Checkboxes always store a list.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  boolean
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    protected function isMultiple(object $field): bool
-    {
-        return true;
-    }
 }

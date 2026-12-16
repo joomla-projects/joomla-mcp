@@ -19,13 +19,13 @@ namespace Joomla\CMS\WebService\Definition\CustomField;
 interface CustomFieldProviderInterface
 {
     /**
-     * Returns the fields of a context the current user can see.
+     * Returns the names of the fields of a context the current user can see.
      *
      * @param string $context The context, such as com_content.article
      *
-     * @return array<string, CustomFieldDefinition> The fields by name
+     * @return list<string>
      *
      * @since  __DEPLOY_VERSION__
      */
-    public function getFields(string $context): array;
+    public function getFieldNames(string $context): array;
 }

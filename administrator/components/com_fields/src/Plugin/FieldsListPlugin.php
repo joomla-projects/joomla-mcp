@@ -80,47 +80,4 @@ class FieldsListPlugin extends FieldsPlugin
 
         return $data;
     }
-
-    /**
-     * Describes the value of the field in the schema of a web service resource: one of its options, or a list of
-     * them when several can be chosen. The values are listed, their labels are named in the description.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  array  The schema
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function getResourceSchema(object $field): array
-    {
-        $option = ['type' => 'string'];
-        $labels = [];
-
-        foreach ($this->getOptionsFromField($field) as $value => $label) {
-            $option['enum'][] = (string) $value;
-            $labels[]         = $value . ' (' . $label . ')';
-        }
-
-        $schema = $this->isMultiple($field) ? ['type' => 'array', 'items' => $option] : $option;
-
-        if ($labels) {
-            $schema['description'] = 'Accepts: ' . implode(', ', $labels) . '.';
-        }
-
-        return $schema;
-    }
-
-    /**
-     * Tells whether several options of the field can be chosen.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  boolean
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    protected function isMultiple(object $field): bool
-    {
-        return (bool) $this->getFieldParams($field)->get('multiple');
-    }
 }

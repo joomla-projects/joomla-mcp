@@ -24,21 +24,4 @@ use Joomla\Event\SubscriberInterface;
  */
 final class UsergroupList extends FieldsPlugin implements SubscriberInterface
 {
-    /**
-     * Describes the value of the field in the schema of a web service resource, as it is written.
-     *
-     * @param   object  $field  The field
-     *
-     * @return  array  The schema; empty when the value is not described
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function getResourceSchema(object $field): array
-    {
-        if ($this->getFieldParams($field)->get('multiple')) {
-            return ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'The identifiers of user groups.'];
-        }
-
-        return ['type' => 'integer', 'description' => 'The identifier of a user group.'];
-    }
 }

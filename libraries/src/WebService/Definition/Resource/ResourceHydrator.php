@@ -153,14 +153,15 @@ final class ResourceHydrator
             $values  = [];
             $context = $attributes[0]->newInstance()->getContext($data);
 
-            foreach ($context === null ? [] : $this->customFields->getFields($context) as $field) {
+            foreach ($context === null ? [] : $this->customFields->getFieldNames($context) as $name) {
                 // A field named like a field of the record cannot be told apart in what the web service reports
-                if (!\array_key_exists($field->name, $data) || $reflection->hasProperty($field->name)) {
+                if (!\array_key_exists($name, $data) || $reflection->hasProperty($name)) {
                     continue;
                 }
 
-                $values[$field->name] = $field->convertReportedValue($data[$field->name]);
-                unset($data[$field->name]);
+                // The value stays as the web service reports it, which is how the field stores it
+                $values[$name] = $data[$name];
+                unset($data[$name]);
             }
 
             $data[$property->getName()] = $values;

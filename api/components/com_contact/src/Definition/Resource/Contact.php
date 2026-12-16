@@ -212,8 +212,10 @@ final class Contact extends BaseResource
     public int $hits;
 
     #[Description(
-        'The values of the custom fields of the contact, by the name of the field. An update changes the fields it names'
-        . ' and keeps the others.'
+        'The values of the custom fields of the contact, by the name of the field. The tool that lists the fields names'
+        . ' them with their types for the context com_contact.contact. An update changes the fields it names and keeps'
+        . ' the others. Values are reported as the fields store them, which may differ from what is written: a list'
+        . ' reports the chosen options with their labels.'
     )]
     #[CustomFields('com_contact.contact')]
     public array $com_fields = [];

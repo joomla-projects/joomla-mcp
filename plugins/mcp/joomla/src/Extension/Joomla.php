@@ -18,7 +18,6 @@ use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Router\ApiRouter;
 use Joomla\CMS\WebService\Definition\Resource\ResourceHydrator;
-use Joomla\CMS\WebService\Definition\Resource\Schema\SchemaFactory;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Component\Fields\Administrator\WebService\CustomFieldProvider;
 use Joomla\Event\SubscriberInterface;
@@ -51,11 +50,11 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
         $event->addAbility(new ApplicationConfig());
         $event->addAbility(new SysInfo());
 
-        // The custom fields of the site are part of what a tool takes and returns
-        $customFields = new CustomFieldProvider($this->getApplication()->getDispatcher());
+        // The values of the custom fields of the site are part of what a tool returns
+        $customFields = new CustomFieldProvider();
 
         $provider = new WebserviceToolProvider(
-            new OperationCompiler(new SchemaFactory($customFields)),
+            new OperationCompiler(),
             new WebserviceDispatcher(),
             $this->getApplication(),
             $this->getApiRouter(),
