@@ -10,6 +10,7 @@
 
 namespace Joomla\Component\Content\Api\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
@@ -17,7 +18,6 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Items;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
-use Joomla\CMS\WebService\Definition\Attribute\Resource\AdditionalProperties;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
 use Joomla\CMS\WebService\Operation\OperationType;
 use Joomla\Component\Content\Api\Definition\Resource\Enum\ArticleState;
@@ -30,7 +30,6 @@ use Joomla\Component\Content\Api\Definition\Resource\Enum\ArticleState;
  *
  * @since  __DEPLOY_VERSION__
  */
-#[AdditionalProperties]
 final class Article extends BaseResource
 {
     #[Guarded]
@@ -170,4 +169,13 @@ final class Article extends BaseResource
 
     #[Guarded]
     public ?array $schemaorg = null;
+
+    #[Description(
+        'The values of the custom fields of the article, by the name of the field. The tool that lists the fields names'
+        . ' them with their types for the context com_content.article. An update changes the fields it names and keeps'
+        . ' the others. Values are reported as the fields store them, which may differ from what is written: a list'
+        . ' reports the chosen options with their labels.'
+    )]
+    #[CustomFields('com_content.article')]
+    public array $com_fields = [];
 }

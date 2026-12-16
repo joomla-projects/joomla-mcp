@@ -10,6 +10,7 @@
 
 namespace Joomla\Component\Users\Api\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
@@ -99,4 +100,13 @@ final class User extends BaseResource
     #[Guarded]
     #[Hidden([OperationType::READ])]
     public ?string $group_names = null;
+
+    #[Description(
+        'The values of the custom fields of the user, by the name of the field. The tool that lists the fields names'
+        . ' them with their types for the context com_users.user. An update changes the fields it names and keeps'
+        . ' the others. Values are reported as the fields store them, which may differ from what is written: a list'
+        . ' reports the chosen options with their labels.'
+    )]
+    #[CustomFields('com_users.user')]
+    public array $com_fields = [];
 }

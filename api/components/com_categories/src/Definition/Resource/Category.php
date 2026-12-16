@@ -10,6 +10,7 @@
 
 namespace Joomla\Component\Categories\Api\Definition\Resource;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
@@ -163,4 +164,14 @@ final class Category extends BaseResource
     #[Guarded]
     #[Hidden([OperationType::READ])]
     public int $count_archived = 0;
+
+    #[Description(
+        'The values of the custom fields of the category, by the name of the field. Which fields exist depends on the'
+        . ' extension: the tool that lists the fields names them for the context of the extension followed by'
+        . ' .categories, such as com_content.categories. An update changes the fields it names and keeps the others.'
+        . ' Values are reported as the fields store them, which may differ from what is written: a list reports the'
+        . ' chosen options with their labels.'
+    )]
+    #[CustomFields('{extension}.categories')]
+    public array $com_fields = [];
 }

@@ -112,13 +112,10 @@ final class ResourceHydratorTest extends TestCase
 
     public function testAdditionalPropertiesArePreserved(): void
     {
-        /** @var Article $article */
-        $article = Article::fromArray(
-            ['custom_colour' => 'blue'],
-            OperationType::UPDATE,
-        );
+        /** @var OpenResource $resource */
+        $resource = OpenResource::fromArray(['custom_colour' => 'blue'], OperationType::UPDATE);
 
-        self::assertSame('blue', $article->getAdditionalProperties()['custom_colour']);
-        self::assertSame('blue', $article->toArray(OperationType::UPDATE)['custom_colour']);
+        self::assertSame('blue', $resource->getAdditionalProperties()['custom_colour']);
+        self::assertSame('blue', $resource->toArray(OperationType::UPDATE)['custom_colour']);
     }
 }

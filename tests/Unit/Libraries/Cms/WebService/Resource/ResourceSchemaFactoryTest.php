@@ -22,7 +22,11 @@ final class ResourceSchemaFactoryTest extends TestCase
         self::assertArrayNotHasKey('text', $schema['properties']);
         self::assertSame('*', $schema['properties']['language']['default']);
         self::assertContains(['type' => 'array', 'items' => ['type' => 'integer']], $schema['properties']['tags']['anyOf']);
-        self::assertTrue($schema['additionalProperties']);
+        // A misspelt field is rejected; the values of custom fields have a property of their own, which stays open.
+        self::assertFalse($schema['additionalProperties']);
+        self::assertSame('object', $schema['properties']['com_fields']['type']);
+        self::assertTrue($schema['properties']['com_fields']['additionalProperties']);
+        self::assertArrayNotHasKey('default', $schema['properties']['com_fields']);
     }
 
     public function testUpdateSchemaIsPartialAndPreservesNullableSemantics(): void

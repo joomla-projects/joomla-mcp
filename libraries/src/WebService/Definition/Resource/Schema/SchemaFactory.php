@@ -10,6 +10,7 @@
 
 namespace Joomla\CMS\WebService\Definition\Resource\Schema;
 
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
@@ -64,7 +65,10 @@ final class SchemaFactory
                 continue;
             }
 
-            $propertySchema      = $this->getSchemaForProperty($property, $operationType);
+            $customFields        = $this->firstAttribute($property, CustomFields::class);
+            $propertySchema      = $customFields instanceof CustomFields
+                ? ['type' => 'object', 'additionalProperties' => true]
+                : $this->getSchemaForProperty($property, $operationType);
             $description         = $this->firstAttribute($property, Description::class);
             $example             = $this->firstAttribute($property, Example::class);
 
@@ -76,7 +80,7 @@ final class SchemaFactory
                 $propertySchema['example'] = $example->example;
             }
 
-            if (\array_key_exists($property->getName(), $defaults)) {
+            if (!$customFields instanceof CustomFields && \array_key_exists($property->getName(), $defaults)) {
                 $default = $defaults[$property->getName()];
 
                 if (\is_scalar($default) || $default === null || \is_array($default)) {

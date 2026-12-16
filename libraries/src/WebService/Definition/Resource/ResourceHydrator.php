@@ -11,9 +11,11 @@
 namespace Joomla\CMS\WebService\Definition\Resource;
 
 use Joomla\CMS\Log\Log;
+use Joomla\CMS\WebService\Definition\Attribute\Property\CustomFields;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
 use Joomla\CMS\WebService\Definition\Attribute\Resource\AdditionalProperties;
+use Joomla\CMS\WebService\Definition\CustomField\CustomFieldProviderInterface;
 use Joomla\CMS\WebService\Operation\OperationType;
 
 /**
@@ -31,6 +33,16 @@ use Joomla\CMS\WebService\Operation\OperationType;
  */
 final class ResourceHydrator
 {
+    /**
+     * @param CustomFieldProviderInterface|null $customFields Knows the custom fields of the site. Without it, a
+     *        resource reports no values of custom fields.
+     *
+     * @since  __DEPLOY_VERSION__
+     */
+    public function __construct(private readonly ?CustomFieldProviderInterface $customFields = null)
+    {
+    }
+
     /**
      * @param class-string<ResourceInterface> $resourceClass
      * @param array<string, mixed>             $data
@@ -65,6 +77,8 @@ final class ResourceHydrator
         if ($operationType === OperationType::UPDATE) {
             $this->unsetDeclaredDefaults($reflection, $object);
         }
+
+        $data = $this->collectCustomFields($reflection, $data, $operationType);
 
         $additionalProperties       = $reflection->getAttributes(AdditionalProperties::class);
         $allowsAdditionalProperties = $additionalProperties !== []
@@ -109,6 +123,51 @@ final class ResourceHydrator
         }
 
         return $object;
+    }
+
+    /**
+     * Moves the values of custom fields a web service reports next to the fields of the record into the property
+     * the resource keeps them in.
+     *
+     * The fields are asked for now and not taken from a description made earlier, so a field that was created in
+     * the meantime is reported too.
+     *
+     * @param \ReflectionClass<object> $reflection
+     * @param array<string, mixed>     $data
+     *
+     * @return array<string, mixed>
+     */
+    private function collectCustomFields(\ReflectionClass $reflection, array $data, OperationType $operationType): array
+    {
+        if ($this->customFields === null || !\in_array($operationType, [OperationType::READ, OperationType::LIST], true)) {
+            return $data;
+        }
+
+        foreach ($reflection->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            $attributes = $property->getAttributes(CustomFields::class);
+
+            if ($attributes === []) {
+                continue;
+            }
+
+            $values  = [];
+            $context = $attributes[0]->newInstance()->getContext($data);
+
+            foreach ($context === null ? [] : $this->customFields->getFieldNames($context) as $name) {
+                // A field named like a field of the record cannot be told apart in what the web service reports
+                if (!\array_key_exists($name, $data) || $reflection->hasProperty($name)) {
+                    continue;
+                }
+
+                // The value stays as the web service reports it, which is how the field stores it
+                $values[$name] = $data[$name];
+                unset($data[$name]);
+            }
+
+            $data[$property->getName()] = $values;
+        }
+
+        return $data;
     }
 
     /**

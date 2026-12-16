@@ -16,6 +16,7 @@ use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\CMS\WebService\Operation\OperationCompiler;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\ContextMerger;
+use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResultMapper;
 use Joomla\Router\Route;
 use Joomla\Router\Router;
 use Psr\Log\LoggerInterface;
@@ -45,6 +46,7 @@ final class WebserviceToolProvider
         private readonly Router $router,
         private readonly LoggerInterface $logger = new NullLogger(),
         private readonly ContextMerger $contextMerger = new ContextMerger(),
+        private readonly OperationResultMapper $resultMapper = new OperationResultMapper(),
     ) {
     }
 
@@ -109,7 +111,7 @@ final class WebserviceToolProvider
                 continue;
             }
 
-            $tools[] = new WebserviceTool($operation, $this->dispatcher);
+            $tools[] = new WebserviceTool($operation, $this->dispatcher, resultMapper: $this->resultMapper);
         }
 
         return $tools;
