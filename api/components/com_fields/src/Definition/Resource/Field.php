@@ -45,10 +45,7 @@ final class Field extends BaseResource
     public int $asset_id;
 
     #[Description('The kind of item the field belongs to, such as com_content.article. It is the context the tool is called with.')]
-    // Until joomla/joomla-cms#49087 is merged a new record needs the context in its data, the route alone is not
-    // enough. Then guard the property for every operation again and drop the requirement.
-    #[Guarded([OperationType::UPDATE])]
-    #[Required([OperationType::CREATE])]
+    #[Guarded]
     public string $context;
 
     #[Description('The identifier of the field group the field is shown in. Use 0 for no group.')]

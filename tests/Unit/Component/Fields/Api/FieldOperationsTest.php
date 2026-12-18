@@ -44,7 +44,7 @@ final class FieldOperationsTest extends TestCase
         self::assertSame(FieldGroup::class, $groups[0]->resourceClass);
     }
 
-    public function testANewFieldCarriesItsContextAndItsOptions(): void
+    public function testANewFieldTakesItsContextFromTheRouteAndCarriesItsOptions(): void
     {
         $create = $this->getOperations(FieldsController::class, 'fields')[2];
 
@@ -55,21 +55,22 @@ final class FieldOperationsTest extends TestCase
             ['context' => 'com_users.user', 'title' => 'Nickname', 'params' => ['hint' => '']],
         );
 
-        // The web services do not take the context of a new record from the route, it has to be in the data too.
+        // The web services take the context of a new record from the route, it is no part of the data.
         self::assertSame('com_users.user', $input->path['context']);
-        self::assertSame('com_users.user', $input->body['context']);
+        self::assertArrayNotHasKey('context', $input->body);
         self::assertSame(['hint' => ''], $input->body['params']);
         // The description has no default value in the database, so it is always sent.
         self::assertSame('', $input->body['description']);
     }
 
-    public function testANewGroupCarriesItsContext(): void
+    public function testANewGroupTakesItsContextFromTheRoute(): void
     {
         $create = $this->getOperations(GroupsController::class, 'groups')[2];
         $input  = (new OperationArgumentMapper())->map($create, ['context' => 'com_content.article', 'title' => 'Details']);
 
         self::assertSame(['context', 'title'], $create->inputSchema['required']);
-        self::assertSame('com_content.article', $input->body['context']);
+        self::assertSame('com_content.article', $input->path['context']);
+        self::assertArrayNotHasKey('context', $input->body);
         self::assertSame('', $input->body['description']);
     }
 

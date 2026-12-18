@@ -44,10 +44,7 @@ final class FieldGroup extends BaseResource
     public int $asset_id;
 
     #[Description('The kind of item the group belongs to, such as com_content.article. It is the context the tool is called with.')]
-    // Until joomla/joomla-cms#49087 is merged a new record needs the context in its data, the route alone is not
-    // enough. Then guard the property for every operation again and drop the requirement.
-    #[Guarded([OperationType::UPDATE])]
-    #[Required([OperationType::CREATE])]
+    #[Guarded]
     public string $context;
 
     #[Description('The title shown as the heading of the group.')]
