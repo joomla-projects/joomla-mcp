@@ -48,15 +48,9 @@ final class User extends BaseResource
     #[Required([OperationType::CREATE])]
     public string $email;
 
-    #[Description('The new password in plain text. It is stored hashed and never returned. An update has to repeat it in password2.')]
+    #[Description('The new password in plain text. It is stored hashed and never returned.')]
     #[Hidden([OperationType::READ, OperationType::LIST])]
     public string $password = '';
-
-    // The web services repeat the password themselves when a user is created, but not when one is updated. The
-    // property goes once the fix in the core is in the project.
-    #[Description('The new password once more. An update that names password is refused without it.')]
-    #[Hidden([OperationType::READ, OperationType::LIST, OperationType::CREATE])]
-    public string $password2 = '';
 
     #[Description(
         'The personal settings of the user, such as editor, timezone, language and admin_language. An update changes'

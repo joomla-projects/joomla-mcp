@@ -14,6 +14,7 @@ use Joomla\CMS\WebService\Definition\Attribute\Property\Description;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Example;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Guarded;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Hidden;
+use Joomla\CMS\WebService\Definition\Attribute\Property\Optional;
 use Joomla\CMS\WebService\Definition\Attribute\Property\Required;
 use Joomla\CMS\WebService\Definition\Resource\BaseResource;
 use Joomla\CMS\WebService\Operation\OperationType;
@@ -117,10 +118,9 @@ final class Banner extends BaseResource
     #[Hidden([OperationType::LIST])]
     public string $custombannercode = '';
 
-    // The column has no default in the database, and the API drops an empty object, so a new banner has to name one.
-    #[Description('The image of the banner: imageurl, width, height and alt. On create name at least one of them.')]
+    #[Description('The image of the banner: imageurl, width, height and alt.')]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
+    #[Optional([OperationType::CREATE])]
     public object $params;
 
     #[Description('Whether the banner uses its own keyword prefix instead of the one of the client: 1 yes, 0 no.')]

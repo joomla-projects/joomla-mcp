@@ -63,13 +63,16 @@ final class TypedRegistriesTest extends TestCase
         self::assertNotEmpty($schema['description']);
     }
 
-    public function testANewNewsFeedHasToNameItsImagesAndMetadata(): void
+    public function testANewNewsFeedNeedsNeitherImagesNorMetadata(): void
     {
-        // Both columns have no default, so the web services refuse a news feed without them
-        $required = (new SchemaFactory())->create(Newsfeed::class, OperationType::CREATE)['required'];
+        // The web services store a news feed that names neither of them
+        $schema = (new SchemaFactory())->create(Newsfeed::class, OperationType::CREATE);
 
-        self::assertContains('images', $required);
-        self::assertContains('metadata', $required);
+        self::assertArrayHasKey('images', $schema['properties']);
+        self::assertArrayHasKey('metadata', $schema['properties']);
+        self::assertNotContains('images', $schema['required']);
+        self::assertNotContains('metadata', $schema['required']);
+        self::assertNotContains('params', $schema['required']);
     }
 
     public function testAnEmptyRegistryIsReportedWithItsDefaults(): void

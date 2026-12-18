@@ -103,46 +103,40 @@ final class Newsfeed extends BaseResource
     #[Hidden([OperationType::LIST])]
     public int $rtl = 0;
 
-    // The three objects have no default in the database, and the API drops an empty one, so a new news feed has to
-    // name each with at least one property.
     #[Description('The description of the news feed, as HTML.')]
     #[Hidden([OperationType::LIST])]
     public string $description = '';
 
-    // The sentence on updates goes once joomla/joomla-cms#49132 is in the project: until then a PATCH without
-    // tags removes them.
     #[Description(
         'The tags of the news feed. Write a list of tag identifiers. Reading returns an object that maps each tag'
-        . ' identifier to its title, or an empty list when there are no tags. Name them on every update: until the'
-        . ' fault in the web services is fixed, an update without them removes all tags.'
+        . ' identifier to its title, or an empty list when there are no tags. An update that names them replaces all'
+        . ' of them, one without them keeps them.'
     )]
     #[Hidden([OperationType::LIST])]
     #[Items('integer', [OperationType::CREATE, OperationType::UPDATE])]
     public array|object $tags = [];
 
     #[Description(
-        'The display options of the news feed, such as show_feed_image. On create name at least one, an empty'
-        . ' value keeps the default. Reading returns an empty list when none is set.'
+        'The display options of the news feed, such as show_feed_image. An empty value keeps the default. Reading'
+        . ' returns an empty list when none is set.'
     )]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
-    public array|object $params;
+    public array|object $params = [];
 
-    // The columns of the images and the metadata have no default, so a new news feed has to name both
     #[Description(
-        'The images of the news feed. On create name at least one of its properties, it may be empty. An update that'
-        . ' names it sets all of its properties: those it leaves out become empty.'
+        'The images of the news feed. An update that names it sets all of its properties: those it leaves out become'
+        . ' empty.'
     )]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
+    #[Optional([OperationType::CREATE])]
     public NewsfeedImage $images;
 
     #[Description(
-        'The metadata of the news feed. On create name at least one of its properties, it may be empty. An update'
-        . ' that names it sets all of its properties: those it leaves out become empty.'
+        'The metadata of the news feed. An update that names it sets all of its properties: those it leaves out'
+        . ' become empty.'
     )]
     #[Hidden([OperationType::LIST])]
-    #[Required([OperationType::CREATE])]
+    #[Optional([OperationType::CREATE])]
     public NewsfeedMetadata $metadata;
 
     #[Description('The meta description conveyed in the description meta tag.')]

@@ -43,9 +43,9 @@ final class Item extends BaseResource
 
     #[Description(
         'The kind of item: component for a page of a component, url for a free address, alias for a pointer to'
-        . ' another item, separator or heading. An update has to name the type again, also when it does not change.'
+        . ' another item, separator or heading.'
     )]
-    #[Required([OperationType::CREATE, OperationType::UPDATE])]
+    #[Required([OperationType::CREATE])]
     #[Example('component')]
     public string $type;
 
