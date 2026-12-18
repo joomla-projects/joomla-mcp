@@ -245,7 +245,7 @@ class ClientMvcTest extends UnitTestCase
         $this->assertStringContainsString('link="index.php?option=com_mcp&amp;view=clients"', $preset);
         $controller = $this->factory->createController('client', 'Administrator', [], $this->app, new Input());
         $this->assertSame('clients', (new \ReflectionProperty($controller, 'view_list'))->getValue($controller));
-        foreach (['add', 'edit', 'apply', 'save', 'cancel', 'regeneratetoken'] as $task) {
+        foreach (['add', 'edit', 'apply', 'save', 'cancel', 'regeneratetoken', 'testconnection'] as $task) {
             $this->assertArrayHasKey($task, (new \ReflectionProperty($controller, 'taskMap'))->getValue($controller));
         }
         $controller = $this->factory->createController('clients', 'Administrator', [], $this->app, new Input());
