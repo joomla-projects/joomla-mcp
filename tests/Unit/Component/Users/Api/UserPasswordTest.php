@@ -20,22 +20,15 @@ use PHPUnit\Framework\TestCase;
  */
 final class UserPasswordTest extends TestCase
 {
-    public function testAnUpdateTakesThePasswordAndItsRepetition(): void
+    public function testAnUpdateTakesThePasswordWithoutARepetition(): void
     {
-        // The web services refuse an update with a password that is not repeated
-        $properties = (new SchemaFactory())->create(User::class, OperationType::UPDATE)['properties'];
+        // The web services repeat a new password themselves, for a new user and for an update
+        foreach ([OperationType::CREATE, OperationType::UPDATE] as $operationType) {
+            $properties = (new SchemaFactory())->create(User::class, $operationType)['properties'];
 
-        self::assertArrayHasKey('password', $properties);
-        self::assertArrayHasKey('password2', $properties);
-    }
-
-    public function testANewUserNeedsNoRepetition(): void
-    {
-        // The web services repeat the password of a new user themselves
-        $properties = (new SchemaFactory())->create(User::class, OperationType::CREATE)['properties'];
-
-        self::assertArrayHasKey('password', $properties);
-        self::assertArrayNotHasKey('password2', $properties);
+            self::assertArrayHasKey('password', $properties, $operationType->name);
+            self::assertArrayNotHasKey('password2', $properties, $operationType->name);
+        }
     }
 
     public function testThePasswordIsNeverReported(): void

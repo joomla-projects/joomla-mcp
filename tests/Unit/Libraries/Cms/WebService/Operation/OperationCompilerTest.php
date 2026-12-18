@@ -7,6 +7,7 @@ use Joomla\CMS\WebService\Operation\OperationType;
 use Joomla\Component\Categories\Api\Controller\CategoriesController;
 use Joomla\Component\Content\Api\Controller\ArticlesController;
 use Joomla\Component\Menus\Api\Controller\ItemsController;
+use Joomla\Component\Modules\Api\Controller\ModulesController;
 use Joomla\Component\Tags\Api\Controller\TagsController;
 use Joomla\Component\Users\Api\Controller\LevelsController;
 use Joomla\Component\Users\Api\Controller\UsersController;
@@ -276,12 +277,12 @@ final class OperationCompilerTest extends TestCase
 
     public function testAnUpdateRequiresWhatItsDefinitionAsksFor(): void
     {
-        $routes = ApiRoutes::createCrudRoutes('v1/menus/site/items', 'items', ['component' => 'com_menus', 'client_id' => 0]);
-        $update = (new OperationCompiler())->compile(ItemsController::class, $routes)[3];
+        $routes = ApiRoutes::createCrudRoutes('v1/modules/site', 'modules', ['component' => 'com_modules', 'client_id' => 0]);
+        $update = (new OperationCompiler())->compile(ModulesController::class, $routes)[3];
 
-        // The web service fails when an update of a menu item does not name its type.
-        self::assertSame(['id', 'type'], $update->inputSchema['required']);
-        self::assertSame(['type'], $update->requestBodySchema['required']);
+        // The web service refuses an update of a module that does not name its options.
+        self::assertSame(['id', 'params'], $update->inputSchema['required']);
+        self::assertSame(['params'], $update->requestBodySchema['required']);
     }
 
     public function testAnOperationSaysWhatItDoesWithoutItsMethod(): void

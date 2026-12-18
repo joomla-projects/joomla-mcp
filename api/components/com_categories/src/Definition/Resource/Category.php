@@ -74,11 +74,9 @@ final class Category extends BaseResource
     #[Hidden([OperationType::READ, OperationType::LIST])]
     public CategoryMetadata $metadata;
 
-    // The sentence on updates goes once joomla/joomla-cms#49132 is in the project: until then a PATCH without
-    // tags removes them.
     #[Description(
-        'The tags of the category, as a list of tag identifiers. They are stored but not reported. Name them on every'
-        . ' update: until the fault in the web services is fixed, an update without them removes all tags.'
+        'The tags of the category, as a list of tag identifiers. They are stored but not reported. An update that'
+        . ' names them replaces all of them, one without them keeps them.'
     )]
     #[Items('integer')]
     #[Hidden([OperationType::READ, OperationType::LIST])]
