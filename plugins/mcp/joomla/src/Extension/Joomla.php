@@ -13,6 +13,7 @@ namespace Joomla\Plugin\MCP\Joomla\Extension;
 use Joomla\CMS\Event\Application\BeforeApiRouteEvent;
 use Joomla\CMS\Event\MCP\RegisterAbilitiesEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
@@ -24,6 +25,7 @@ use Joomla\Event\SubscriberInterface;
 use Joomla\Plugin\MCP\Joomla\Resource\ApplicationConfig;
 use Joomla\Plugin\MCP\Joomla\Resource\SysInfo;
 use Joomla\Plugin\MCP\Joomla\Tool\PurgeCache\PurgeCache;
+use Joomla\Plugin\MCP\Joomla\Tool\ResourceRead\ResourceReadTool;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Dispatcher\WebserviceDispatcher;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\Operation\OperationResultMapper;
 use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\WebserviceToolProvider;
@@ -47,8 +49,19 @@ final class Joomla extends CMSPlugin implements SubscriberInterface
         $this->loadLanguage();
 
         $event->addAbility(new PurgeCache());
-        $event->addAbility(new ApplicationConfig());
-        $event->addAbility(new SysInfo());
+        $applicationConfig = new ApplicationConfig();
+        $sysInfo           = new SysInfo();
+
+        $event->addAbility($applicationConfig);
+        $event->addAbility($sysInfo);
+
+        // Read-only tool variants of the resources, for clients that do not read resources on their own
+        $event->addAbility(
+            new ResourceReadTool($applicationConfig, 'getApplicationConfig', Text::_('PLG_MCP_JOOMLA_APPLICATION_CONFIG_TOOL_DESC')),
+        );
+        $event->addAbility(
+            new ResourceReadTool($sysInfo, 'getSysInfo', Text::_('PLG_MCP_JOOMLA_SYSINFO_TOOL_DESC')),
+        );
 
         // The values of the custom fields of the site are part of what a tool returns
         $customFields = new CustomFieldProvider();
