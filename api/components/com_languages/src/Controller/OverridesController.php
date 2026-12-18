@@ -11,10 +11,13 @@
 namespace Joomla\Component\Languages\Api\Controller;
 
 use Doctrine\Inflector\InflectorFactory;
+use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\ApiController;
 use Joomla\CMS\MVC\Controller\Exception;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
 use Tobscure\JsonApi\Exception\InvalidParameterException;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -26,6 +29,10 @@ use Tobscure\JsonApi\Exception\InvalidParameterException;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(context: [
+    new ContextParameter('app', 'The application the overrides apply to: site or administrator.'),
+    new ContextParameter('lang_code', 'The language the overrides apply to, such as en-GB.'),
+])]
 class OverridesController extends ApiController
 {
     /**
@@ -97,10 +104,23 @@ class OverridesController extends ApiController
             throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_MODEL_CREATE'));
         }
 
-        $model->setState('filter.language', $this->input->post->get('lang_code'));
-        $model->setState('filter.client', $this->input->post->get('app'));
+        $model->setState('filter.language', $this->getLanguageFromInput());
+        $model->setState('filter.client', $this->getClientFromInput());
 
         $data = $this->input->get('data', json_decode($this->input->json->getRaw(), true), 'array');
+
+        if ($recordKey !== null) {
+            $item = $model->getItem($recordKey);
+
+            if ($item->key === '') {
+                throw new Exception\ResourceNotFound(Text::_('JLIB_APPLICATION_ERROR_RECORD'), 404);
+            }
+
+            // The request names the override in its path and changes what its body names
+            $data['id'] = $recordKey;
+            $data['key']      ??= $item->key;
+            $data['override'] ??= $item->override;
+        }
 
         // @todo: Not the cleanest thing ever but it works...
         Form::addFormPath(JPATH_ADMINISTRATOR . '/components/com_languages/forms');
@@ -143,7 +163,37 @@ class OverridesController extends ApiController
     }
 
     /**
+     * Method to edit an existing record.
+     *
+     * An override is a line in a file and not a row of a table, so the generic method of the API controller cannot
+     * be used here.
+     *
+     * @return  static  A \JControllerLegacy object to support chaining.
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function edit()
+    {
+        $recordId = $this->input->get('id', '', 'string');
+
+        if ($recordId === '') {
+            throw new Exception\ResourceNotFound(Text::_('JLIB_APPLICATION_ERROR_RECORD'), 404);
+        }
+
+        if (!$this->allowEdit()) {
+            throw new NotAllowed('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED', 403);
+        }
+
+        $this->displayItem($this->save($recordId));
+
+        return $this;
+    }
+
+    /**
      * Removes an item.
+     *
+     * An override is a line in a file and not a row of a table, so the generic method of the API controller cannot
+     * be used here.
      *
      * @param   integer  $id  The primary key to delete item.
      *
@@ -155,12 +205,34 @@ class OverridesController extends ApiController
     {
         $id = $this->input->get('id', '', 'string');
 
-        $this->input->set('model', $this->contentType);
+        if ($id === '') {
+            throw new Exception\ResourceNotFound(Text::_('JLIB_APPLICATION_ERROR_RECORD'), 404);
+        }
+
+        if (!$this->allowDelete()) {
+            throw new NotAllowed('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED', 403);
+        }
 
         $this->modelState->set('filter.language', $this->getLanguageFromInput());
         $this->modelState->set('filter.client', $this->getClientFromInput());
 
-        parent::delete($id);
+        $model = $this->getModel($this->contentType, '', ['ignore_request' => true, 'state' => $this->modelState]);
+
+        if (!$model) {
+            throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_MODEL_CREATE'));
+        }
+
+        $item = $this->getModel('override', '', ['ignore_request' => true, 'state' => $this->modelState])->getItem($id);
+
+        if ($item->key === '') {
+            throw new Exception\ResourceNotFound(Text::_('JLIB_APPLICATION_ERROR_RECORD'), 404);
+        }
+
+        if ($model->delete([$id]) === false) {
+            throw new \RuntimeException($model->getError() ?: Text::_('JLIB_APPLICATION_ERROR_DELETE'), 500);
+        }
+
+        $this->app->setHeader('status', 204);
     }
 
     /**

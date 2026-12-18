@@ -451,7 +451,7 @@ class LanguageHelper
             return [];
         }
 
-        $cacheFile = JPATH_CACHE . '/language/' . ltrim(str_replace([JPATH_ROOT, '/'], ['', '-'], $fileName), '-') . '.' . filemtime($fileName) . '.php';
+        $cacheFile = self::getIniCacheFile($fileName);
 
         if (is_file($cacheFile)) {
             $result = include $cacheFile;
@@ -551,7 +551,55 @@ class LanguageHelper
         // Write override.ini file with the strings.
         $registry = new Registry($strings);
 
-        return File::write($fileName, $registry->toString('INI'));
+        $result = File::write($fileName, $registry->toString('INI'));
+
+        // The parsed strings are cached by the modification time of the file, so PHP must not remember the old one
+        clearstatcache(true, $fileName);
+
+        // A file that is written twice within a second keeps its modification time, and with it the strings that
+        // were cached after the first write. The next write would start from them and lose the second one.
+        $cacheFile = self::getIniCacheFile($fileName);
+
+        if (is_file($cacheFile)) {
+            try {
+                File::delete($cacheFile);
+            } catch (FilesystemException $e) {
+                // We ignore the error, as the file is for caching only.
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the file the parsed strings of a language file are cached in. Its name carries the modification time
+     * of the language file, so a changed file is parsed again.
+     *
+     * @param   string  $fileName  Path of the language file, which has to exist
+     *
+     * @return  string
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private static function getIniCacheFile(string $fileName): string
+    {
+        return JPATH_CACHE . '/language/' . ltrim(str_replace([JPATH_ROOT, '/'], ['', '-'], $fileName), '-') . '.' . filemtime($fileName) . '.php';
+    }
+
+    /**
+     * Checks if a string is a well-formed language tag (two or three lowercase letters, a dash and two uppercase letters, e.g. en-GB or ast-ES).
+     *
+     * This must be used before a language tag is used to build a file system path.
+     *
+     * @param   mixed  $lang  The value to check.
+     *
+     * @return  boolean  True if the value looks like a language tag.
+     *
+     * @since   6.2.1
+     */
+    public static function isValidTag($lang): bool
+    {
+        return \is_string($lang) && preg_match('/^[a-z]{2,3}-[A-Z]{2}$/D', $lang) === 1;
     }
 
     /**
@@ -570,8 +618,8 @@ class LanguageHelper
     {
         static $paths = [];
 
-        // Return false if no language was specified
-        if (!$lang) {
+        // Return false if no language was specified or the value is not a well-formed language tag
+        if (!$lang || !self::isValidTag($lang)) {
             return false;
         }
 

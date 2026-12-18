@@ -11,6 +11,8 @@
 namespace Joomla\Component\Menus\Api\Controller;
 
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
+use Joomla\CMS\WebService\Operation\ContextParameter;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -21,6 +23,9 @@ use Joomla\CMS\MVC\Controller\ApiController;
  *
  * @since  4.0.0
  */
+#[ResourceOperations(context: [
+    new ContextParameter('client_id', 'The application the menus belong to: 0 for the site, 1 for the administrator.'),
+])]
 class MenusController extends ApiController
 {
     /**
@@ -50,7 +55,7 @@ class MenusController extends ApiController
      */
     public function displayItem($id = null)
     {
-        $this->modelState->set('filter.client_id', $this->getClientIdFromInput());
+        $this->modelState->set('client_id', $this->getClientIdFromInput());
 
         return parent::displayItem($id);
     }
@@ -64,7 +69,7 @@ class MenusController extends ApiController
      */
     public function displayList()
     {
-        $this->modelState->set('filter.client_id', $this->getClientIdFromInput());
+        $this->modelState->set('client_id', $this->getClientIdFromInput());
 
         return parent::displayList();
     }

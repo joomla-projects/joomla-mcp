@@ -12,6 +12,7 @@ namespace Joomla\Component\Privacy\Api\Controller;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\MVC\Controller\ApiController;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\Component\Privacy\Api\View\Requests\JsonapiView;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -23,6 +24,7 @@ use Joomla\Component\Privacy\Api\View\Requests\JsonapiView;
  *
  * @since  4.0.0
  */
+#[ResourceOperations]
 class RequestsController extends ApiController
 {
     /**

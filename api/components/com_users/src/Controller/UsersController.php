@@ -15,6 +15,7 @@ use Joomla\CMS\Filter\InputFilter;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\ApiController;
 use Joomla\CMS\User\UserHelper;
+use Joomla\CMS\WebService\Operation\Attribute\ResourceOperations;
 use Joomla\Component\Fields\Administrator\Helper\FieldsHelper;
 use Tobscure\JsonApi\Exception\InvalidParameterException;
 
@@ -27,6 +28,7 @@ use Tobscure\JsonApi\Exception\InvalidParameterException;
  *
  * @since  4.0.0
  */
+#[ResourceOperations]
 class UsersController extends ApiController
 {
     /**
@@ -70,6 +72,9 @@ class UsersController extends ApiController
 
             if (!\array_key_exists('password', $body)) {
                 unset($data['password']);
+            } elseif (!\array_key_exists('password2', $body)) {
+                // A new password needs no repetition, as when a user is created
+                $data['password2'] = $data['password'];
             }
 
             if (!isset($data['groups'])) {
