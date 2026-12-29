@@ -16,6 +16,28 @@ Cypress.Commands.add('api_patch', (path, body) => cy.api_getBearerToken().then((
 Cypress.Commands.add('api_delete', (path) => cy.api_getBearerToken().then((token) => cy.request({ method: 'DELETE', url: `/api/index.php/v1${path}`, headers: { Authorization: `Bearer ${token}` } })));
 
 /**
+ * Derives a bearer token from its seed: the token is the hmac of the seed, signed with the site secret. The tokens of
+ * the users and of the MCP clients are made this way.
+ *
+ * @param {number} id The id the token names, of the user or of the MCP client
+ * @param {string} seed The stored seed
+ *
+ * @returns Chainable<string> The token to send as bearer token
+ */
+Cypress.Commands.add('api_deriveToken', (id, seed) => cy.readFile(`${Cypress.expose('cmsPath')}/configuration.php`).then((configuration) => {
+  const secret = configuration.match(/public \$secret = '(.*)';/)[1];
+  const key = crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+
+  return cy.wrap(key
+    .then((cryptoKey) => crypto.subtle.sign('HMAC', cryptoKey, Uint8Array.from(atob(seed), (c) => c.charCodeAt(0))))
+    .then((signature) => {
+      const hash = Array.from(new Uint8Array(signature)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+      return btoa(`sha256:${id}:${hash}`);
+    }));
+}));
+
+/**
  * Returns the bearer token of the API user. Without a user id, the token of the default (super) user is returned.
  * With a user id, the token of this user is returned.
  *
@@ -68,18 +90,7 @@ Cypress.Commands.add('api_getBearerToken', (userId) => {
         return cy.task('queryDB', `INSERT INTO #__user_profiles (user_id, profile_key, profile_value, ordering) VALUES (${userId}, 'joomlatoken.token', '${seed}', 0), (${userId}, 'joomlatoken.enabled', '1', 1)`)
           .then(() => seed);
       })
-      .then((seed) => cy.readFile(`${Cypress.expose('cmsPath')}/configuration.php`).then((configuration) => {
-        const secret = configuration.match(/public \$secret = '(.*)';/)[1];
-        const key = crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-
-        return cy.wrap(key
-          .then((cryptoKey) => crypto.subtle.sign('HMAC', cryptoKey, Uint8Array.from(atob(seed), (c) => c.charCodeAt(0))))
-          .then((signature) => {
-            const hash = Array.from(new Uint8Array(signature)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
-
-            return btoa(`sha256:${userId}:${hash}`);
-          }));
-      }));
+      .then((seed) => cy.api_deriveToken(userId, seed));
   }
 
   cy.session('apiToken', () => {

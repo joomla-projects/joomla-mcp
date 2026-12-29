@@ -2,7 +2,6 @@ import { getMails, clearEmails, startMailServer } from './mail.mjs';
 import { writeRelativeFile, deleteRelativePath, copyRelativeFile } from './fs.mjs';
 import { queryTestDB, deleteInsertedItems } from './db.mjs';
 import { checkForLogs, clearLogs } from './logs.mjs';
-import { mcpClientToken } from './mcp.mjs';
 
 /**
  * Does the setup of the plugins.
@@ -24,6 +23,5 @@ export default function setupPlugins(on, config) {
     getMails: () => getMails(),
     clearEmails: () => clearEmails(),
     startMailServer: () => startMailServer(config),
-    mcpClientToken: (client) => mcpClientToken(client, config),
   });
 }

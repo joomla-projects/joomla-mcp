@@ -15,7 +15,7 @@ Cypress.Commands.add('mcp_createClient', () => {
       'INSERT INTO #__mcp (client_name, client_token, user_id, username, state, params, created, modified, created_by_alias)'
       + ` VALUES ('automated test client', '${seed}', '${users[0].id}', '${users[0].username}', '1', '{}', '2023-01-01 20:00:00', '2023-01-01 20:00:00', '')`,
     ))
-    .then((info) => cy.task('mcpClientToken', { id: info.insertId, seed }));
+    .then((info) => cy.api_deriveToken(info.insertId, seed));
 });
 
 /**
