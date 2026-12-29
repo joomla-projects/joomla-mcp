@@ -150,7 +150,6 @@ class McpEndpoint
 
             $server = new Server($this->config['server_name'] ?? 'Joomla MCP Server');
 
-            // Register handlers
             $this->registerAbilities($server, $this->abilityRegistry->forUser($user), $clientConnection->params);
 
             /**
@@ -234,12 +233,10 @@ class McpEndpoint
      */
     private function registerAbilities(Server $server, AbilityRegistry $abilityRegistry, Registry $clientParams = new Registry()): void
     {
-        // Register tool/list handler
         $server->registerHandler('tools/list', function () use ($abilityRegistry, $clientParams) {
             return $this->toListToolsResult($abilityRegistry->getTools(), $clientParams);
         });
 
-        // Register tool/call handler
         $server->registerHandler('tools/call', function ($params) use ($abilityRegistry, $clientParams) {
             $toolName  = $params->name;
             $arguments = $params->arguments;
@@ -257,7 +254,6 @@ class McpEndpoint
             return $this->toCallToolResult($tool->execute($arguments));
         });
 
-        // Register resources/list handler
         $server->registerHandler('resources/list', function () use ($abilityRegistry, $clientParams) {
             return $this->toListResourcesResult(array_filter(
                 $abilityRegistry->getResources(),
@@ -265,7 +261,6 @@ class McpEndpoint
             ));
         });
 
-        // Register resources/read handler
         $server->registerHandler('resources/read', function ($params) use ($server, $abilityRegistry, $clientParams) {
             $unknown = static function () use ($server, $params): McpServerException {
                 $modern = $server->getSession()?->clientSupportsFeature('resource_not_found_invalid_params') ?? false;
@@ -302,7 +297,6 @@ class McpEndpoint
             return $this->toReadResourceResult($template->read($params->uri, $variables));
         });
 
-        // Register resources/templates/list handler
         $server->registerHandler('resources/templates/list', function () use ($abilityRegistry, $clientParams) {
             return $this->toListResourceTemplatesResult(array_filter(
                 $abilityRegistry->getResourceTemplates(),
@@ -310,7 +304,6 @@ class McpEndpoint
             ));
         });
 
-        // Register prompts/list handler
         $server->registerHandler('prompts/list', function () use ($abilityRegistry, $clientParams) {
             return $this->toListPromptsResult(array_filter(
                 $abilityRegistry->getPrompts(),
@@ -318,7 +311,6 @@ class McpEndpoint
             ));
         });
 
-        // Register prompts/get handler
         $server->registerHandler('prompts/get', function ($params) use ($abilityRegistry, $clientParams) {
             if (!$this->allows('prompts', $params->name, $clientParams)) {
                 throw McpServerException::unknownPrompt($params->name);
