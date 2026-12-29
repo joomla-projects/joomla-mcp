@@ -71,6 +71,14 @@ function validate(schema, value, path, errors) {
     return;
   }
 
+  // PHP has one kind of array, so an object without properties arrives as an empty list. It is checked as the empty
+  // object it stands for, which lacks whatever the schema requires.
+  if (Array.isArray(value) && value.length === 0 && [].concat(schema.type).includes('object') && ![].concat(schema.type).includes('array')) {
+    validate(schema, {}, path, errors);
+
+    return;
+  }
+
   const isObject = value !== null && typeof value === 'object' && !Array.isArray(value);
 
   if (schema.type) {
@@ -82,8 +90,7 @@ function validate(schema, value, path, errors) {
       boolean: typeof value === 'boolean',
       null: value === null,
       array: Array.isArray(value),
-      // PHP has one kind of array, so an object without properties arrives as an empty list
-      object: isObject || (Array.isArray(value) && value.length === 0),
+      object: isObject,
     })[type]);
 
     if (!matches) {
