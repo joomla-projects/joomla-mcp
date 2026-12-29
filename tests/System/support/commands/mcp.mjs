@@ -52,21 +52,32 @@ Cypress.Commands.add('mcp_request', (token, method, params = {}) => cy.request({
  * Checks a value against a JSON schema and collects what does not match. It knows the keywords the tool schemas
  * use: type, enum, anyOf, format date-time, properties, required, additionalProperties and items.
  *
+ * A problem is a place and the rule broken there. The rows of a list share their place, so a rule that every row
+ * breaks is one problem, whatever the values are; one of them is kept with it.
+ *
  * @param {object} schema The schema
  * @param {*} value The value
  * @param {string} path Where the value is, for the messages
- * @param {string[]} errors The messages
+ * @param {Map<string, string|undefined>} errors The problems, each with a value that shows it where there is one
  */
 function validate(schema, value, path, errors) {
   if (schema.anyOf) {
     if (!schema.anyOf.some((candidate) => {
-      const candidateErrors = [];
+      const candidateErrors = new Map();
       validate(candidate, value, path, candidateErrors);
 
-      return candidateErrors.length === 0;
+      return candidateErrors.size === 0;
     })) {
-      errors.push(`${path}: matches none of anyOf`);
+      errors.set(`${path}: matches none of anyOf`);
     }
+
+    return;
+  }
+
+  // PHP has one kind of array, so an object without properties arrives as an empty list. It is checked as the empty
+  // object it stands for, which lacks whatever the schema requires.
+  if (Array.isArray(value) && value.length === 0 && [].concat(schema.type).includes('object') && ![].concat(schema.type).includes('array')) {
+    validate(schema, {}, path, errors);
 
     return;
   }
@@ -82,33 +93,32 @@ function validate(schema, value, path, errors) {
       boolean: typeof value === 'boolean',
       null: value === null,
       array: Array.isArray(value),
-      // PHP has one kind of array, so an object without properties arrives as an empty list
-      object: isObject || (Array.isArray(value) && value.length === 0),
+      object: isObject,
     })[type]);
 
     if (!matches) {
-      errors.push(`${path}: expected ${types.join('|')}, got ${JSON.stringify(value).substring(0, 40)}`);
+      errors.set(`${path}: expected ${types.join('|')}`, JSON.stringify(value).substring(0, 40));
 
       return;
     }
   }
 
   if (schema.enum && !schema.enum.includes(value)) {
-    errors.push(`${path}: ${JSON.stringify(value)} is not in the enum`);
+    errors.set(`${path}: not in the enum`, JSON.stringify(value));
   }
 
   if (schema.format === 'date-time' && typeof value === 'string' && !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(value)) {
-    errors.push(`${path}: ${value} is no RFC 3339 date`);
+    errors.set(`${path}: no RFC 3339 date`, value);
   }
 
   if (isObject) {
-    (schema.required ?? []).filter((name) => !(name in value)).forEach((name) => errors.push(`${path}: ${name} is missing`));
+    (schema.required ?? []).filter((name) => !(name in value)).forEach((name) => errors.set(`${path}: ${name} is missing`));
 
     Object.keys(value).forEach((name) => {
       if (schema.properties && schema.properties[name]) {
         validate(schema.properties[name], value[name], `${path}.${name}`, errors);
       } else if (schema.additionalProperties === false) {
-        errors.push(`${path}: ${name} is not declared`);
+        errors.set(`${path}: ${name} is not declared`);
       }
     });
   } else if (Array.isArray(value) && schema.items) {
@@ -138,9 +148,11 @@ Cypress.Commands.add('mcp_checkTool', (token, tool, args) => cy.mcp_request(toke
       return { errors: [`${label}: no structured content`], content: null };
     }
 
-    const errors = [];
+    const errors = new Map();
     validate(tool.outputSchema, result.structuredContent, '$', errors);
 
-    // The same problem in every row of a list is one problem
-    return { errors: [...new Set(errors)].map((error) => `${label}: ${error}`), content: result.structuredContent };
+    return {
+      errors: Array.from(errors, ([problem, value]) => `${label}: ${problem}${value === undefined ? '' : `, got ${value}`}`),
+      content: result.structuredContent,
+    };
   }));
