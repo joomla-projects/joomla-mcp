@@ -49,22 +49,23 @@ final class Article extends BaseResource
     // Joomla stores the body split into introtext and fulltext and accepts it differently per operation. A create takes
     // the complete text as articletext and splits it at the readmore tag. A partial update cannot: the API merges the
     // stored introtext and fulltext into the data of a PATCH, and these override a submitted articletext. An update
-    // therefore addresses the two parts directly. Reading returns both parts and the combined text.
+    // therefore addresses the two parts directly. Reading one article returns both parts and the combined text; a list
+    // leaves them out, as the texts of all its articles would make up most of the response.
     // Joomla lets an article be saved without a body, so these stay optional and default to an empty string.
     #[Description('The complete article text. Add a <hr id="system-readmore"> tag to split the intro and full text.')]
     #[Hidden([OperationType::LIST, OperationType::READ, OperationType::UPDATE])]
     public string $articletext = '';
 
     #[Description('The intro part of the article text, shown before the readmore link.')]
-    #[Hidden([OperationType::CREATE])]
+    #[Hidden([OperationType::CREATE, OperationType::LIST])]
     public string $introtext = '';
 
     #[Description('The full part of the article text, shown after the readmore link.')]
-    #[Hidden([OperationType::CREATE])]
+    #[Hidden([OperationType::CREATE, OperationType::LIST])]
     public string $fulltext = '';
 
     #[Description('The article text, with the intro and full text combined.')]
-    #[Hidden([OperationType::CREATE, OperationType::UPDATE])]
+    #[Hidden([OperationType::CREATE, OperationType::LIST, OperationType::UPDATE])]
     public string $text;
 
     // The webservices take a list of tag identifiers but answer with a map of identifier to title, which JSON encodes
