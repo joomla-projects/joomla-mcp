@@ -157,6 +157,14 @@ function clean_checkout(string $dir)
     run_and_check('rm -rf images/sampledata/parks');
     run_and_check('rm -rf images/sampledata/fruitshop');
 
+    // logiscape/mcp-sdk-php
+    run_and_check('rm -rf libraries/vendor/logiscape/mcp-sdk-php/.claude');
+    run_and_check('rm -rf libraries/vendor/logiscape/mcp-sdk-php/conformance');
+    run_and_check('rm -rf libraries/vendor/logiscape/mcp-sdk-php/docs');
+    run_and_check('rm -rf libraries/vendor/logiscape/mcp-sdk-php/examples');
+    run_and_check('rm -rf libraries/vendor/logiscape/mcp-sdk-php/tests');
+    run_and_check('rm -rf libraries/vendor/logiscape/mcp-sdk-php/webclient');
+
     // paragonie/sodium_compat
     run_and_check('rm -rf libraries/vendor/paragonie/sodium_compat/build-phar.sh');
 
