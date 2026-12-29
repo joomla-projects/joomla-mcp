@@ -156,6 +156,23 @@ final class OperationResultMapperTest extends TestCase
         self::assertArrayNotHasKey('urls', $result->body[0]);
     }
 
+    public function testOnlyASingleArticleReportsItsTexts(): void
+    {
+        $texts   = ['introtext' => 'Intro', 'fulltext' => 'Full', 'text' => 'Intro Full'];
+        $article = $this->resource('1', $texts);
+        $mapper  = new OperationResultMapper();
+
+        $row    = $mapper->map($this->createOperation('list'), new OperationResult(200, ['data' => [$article]]))->body[0];
+        $single = $mapper->map($this->createOperation('get'), new OperationResult(200, ['data' => $article]))->body;
+
+        self::assertSame('Example', $row['title']);
+        self::assertSame([], array_intersect_key($row, $texts));
+        self::assertSame($texts, array_intersect_key($single, $texts));
+
+        self::assertSame([], array_intersect_key($this->createOperation('list')->outputSchema['items']['properties'], $texts));
+        self::assertCount(3, array_intersect_key($this->createOperation('get')->outputSchema['properties'], $texts));
+    }
+
     public function testItKeepsThePagingMetaOfAList(): void
     {
         $result = (new OperationResultMapper())->map($this->createOperation('list'), new OperationResult(200, [
