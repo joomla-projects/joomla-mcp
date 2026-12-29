@@ -45,7 +45,6 @@ class McpuserField extends ListField
         $db    = $this->getDatabase();
         $query = $db->createQuery();
 
-        // Select distinct usernames from MCP table
         $query->select(
             [
                 'DISTINCT ' . $db->quoteName('username', 'value'),

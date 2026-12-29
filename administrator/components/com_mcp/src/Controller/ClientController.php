@@ -50,7 +50,6 @@ class ClientController extends FormController
             return;
         }
 
-        // Load the item
         $item = $model->getItem($id);
 
         if (!$item || !$item->id) {
@@ -71,7 +70,6 @@ class ClientController extends FormController
             $app->enqueueMessage(Text::_('COM_MCP_TOKEN_REGENERATED_ERROR'), 'error');
         }
 
-        // Redirect back to the edit view
         $this->setRedirect(Route::_('index.php?option=com_mcp&view=client&layout=edit&id=' . $id, false));
     }
 }

@@ -179,11 +179,6 @@ class ClientTable extends Table implements VersionableTableInterface
      *
      * @return  boolean  True if all checks passed.
      */
-    /**
-     * Method to perform sanity checks and prepare the row for saving.
-     *
-     * @return  boolean  True if all checks passed.
-     */
     public function check()
     {
         $user = Factory::getApplication()->getIdentity();
@@ -245,7 +240,6 @@ class ClientTable extends Table implements VersionableTableInterface
                 $this->ordering = self::getNextOrder();
             }
         } else {
-            // Increment version for existing records
             if (property_exists($this, 'version')) {
                 $this->version++;
             }

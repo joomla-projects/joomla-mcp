@@ -84,7 +84,6 @@ class ApplicationConfig implements ResourceInterface
             }
         }
 
-        // Format as JSON
         $jsonData = json_encode($filteredData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         return ResourceResult::text($this->getUri(), $jsonData, $this->getMimeType());
