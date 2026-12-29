@@ -17,6 +17,7 @@ use Joomla\Plugin\MCP\Joomla\Tool\WebserviceWrapper\WebserviceToolProvider;
 use Joomla\Router\Route;
 use Joomla\Router\Router;
 use Joomla\Tests\Unit\Component\MCP\Api\Tool\Fixture\Broken\Controller\OrphansController;
+use Joomla\Tests\Unit\Libraries\Cms\WebService\Operation\ApiRoutes;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -76,10 +77,7 @@ final class WebserviceToolProviderTest extends TestCase
      */
     private function crudRoutes(string $controller, array $defaults): array
     {
-        return array_map(
-            fn (string $task) => $this->route($controller . '.' . $task, $defaults),
-            ['displayList', 'displayItem', 'add', 'edit', 'delete'],
-        );
+        return ApiRoutes::createCrudRoutes('v1/content/' . $controller, $controller, $defaults);
     }
 
     /**
