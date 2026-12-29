@@ -110,13 +110,13 @@ enum ResourceTask: string
     }
 
     /**
-     * Whether the task removes data.
+     * Whether the task removes or replaces existing data.
      *
      * @since  __DEPLOY_VERSION__
      */
     public function isDestructive(): bool
     {
-        return $this === self::DELETE;
+        return $this === self::UPDATE || $this === self::DELETE;
     }
 
     /**

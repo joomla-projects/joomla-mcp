@@ -295,7 +295,7 @@ final class OperationCompilerTest extends TestCase
         self::assertSame([true, false, true], [$list->readOnly, $list->destructive, $list->idempotent]);
         self::assertSame([true, false, true], [$read->readOnly, $read->destructive, $read->idempotent]);
         self::assertSame([false, false, false], [$create->readOnly, $create->destructive, $create->idempotent]);
-        self::assertSame([false, false, false], [$update->readOnly, $update->destructive, $update->idempotent]);
+        self::assertSame([false, true, false], [$update->readOnly, $update->destructive, $update->idempotent]);
         self::assertSame([false, true, true], [$delete->readOnly, $delete->destructive, $delete->idempotent]);
 
         self::assertNull($list->requestType);

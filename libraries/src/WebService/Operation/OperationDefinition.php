@@ -42,7 +42,7 @@ final readonly class OperationDefinition
      * @param OperationType|null $requestType The projection of the resource in the body: CREATE for a complete new
      *        record, UPDATE for the fields to change. Null when the body is no resource or there is none.
      * @param bool $readOnly Whether the operation leaves the data of the site as it is.
-     * @param bool $destructive Whether the operation removes data.
+     * @param bool $destructive Whether the operation removes or replaces existing data.
      * @param bool $idempotent Whether repeating the operation with the same input changes nothing further.
      *
      * @since  __DEPLOY_VERSION__
