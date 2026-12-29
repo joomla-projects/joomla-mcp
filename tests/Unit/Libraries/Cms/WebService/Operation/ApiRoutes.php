@@ -10,6 +10,7 @@
 
 namespace Joomla\Tests\Unit\Libraries\Cms\WebService\Operation;
 
+use Joomla\CMS\Router\ApiRouter;
 use Joomla\Router\Route;
 
 /**
@@ -32,14 +33,10 @@ final class ApiRoutes
      */
     public static function createCrudRoutes(string $path, string $controller, array $defaults): array
     {
-        $getDefaults = ['public' => false] + $defaults;
+        // The constructor requires an application, which createCRUDRoutes() does not use.
+        $router = (new \ReflectionClass(ApiRouter::class))->newInstanceWithoutConstructor();
+        $router->createCRUDRoutes($path, $controller, $defaults);
 
-        return [
-            new Route(['GET'], $path, $controller . '.displayList', [], $getDefaults),
-            new Route(['GET'], $path . '/:id', $controller . '.displayItem', ['id' => '(\d+)'], $getDefaults),
-            new Route(['POST'], $path, $controller . '.add', [], $defaults),
-            new Route(['PATCH'], $path . '/:id', $controller . '.edit', ['id' => '(\d+)'], $defaults),
-            new Route(['DELETE'], $path . '/:id', $controller . '.delete', ['id' => '(\d+)'], $defaults),
-        ];
+        return $router->getRoutes();
     }
 }
